@@ -24,3 +24,15 @@ SpanDock は、Windows のメイン画面とサブ画面でアプリやウィジ
 4. 定期的に更新を適用するには「起動時と6時間ごとに自動インストール」をオンにします。
 
 SpanDock はインストーラーの更新署名を確認してから適用します。
+
+## Linux 版
+
+Ubuntu 24.04 LTS（x86-64、X11）向けの `.deb` を用意しています。[Linux パッケージがあるリリース](https://github.com/painfactorywork/SpanDock/releases/tag/v0.2.56)からダウンロードします。
+
+ダウンロード先で次を実行し、アプリ一覧から **SpanDock** を起動します。
+
+```sh
+sudo apt install ./SpanDock_0.2.56_amd64.deb
+```
+
+Linux 版では基本のドック、アプリ検索、共通ウィジェットを使用できます。画面の作業領域の予約やアプリ別音量の調整、自動更新は未対応です。
