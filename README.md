@@ -2,7 +2,7 @@
 
 SpanDock は、Windows のマルチモニターに対応したドックです。メイン画面とサブ画面でアプリを起動し、時計やサウンドなどのウィジェットを使えます。
 
-## インストール
+## インストール（Windows x64）
 
 1. [SpanDock 0.2.69 for Windows x64 をダウンロード](https://github.com/painfactorywork/SpanDock/releases/download/v0.2.69/SpanDock_0.2.69_x64-setup.exe)します。
 2. インストーラーを起動し、画面の案内に従います。インストール完了後に SpanDock を起動します。
@@ -28,12 +28,12 @@ SpanDock は公式の GitHub Releases から更新を取得し、インストー
 
 ## Linux 版
 
-Ubuntu 24.04 LTS（x86-64、X11）向けの `.deb` を用意しています。[Linux パッケージがあるリリース](https://github.com/painfactorywork/SpanDock/releases/tag/v0.2.56)からダウンロードします。
+Ubuntu 24.04 LTS（x86-64、X11）向けの [SpanDock 0.2.69 をダウンロード](https://github.com/painfactorywork/SpanDock/releases/download/v0.2.69/SpanDock_0.2.69_amd64.deb)できます。
 
 ダウンロード先で次を実行し、アプリ一覧から **SpanDock** を起動します。
 
 ```sh
-sudo apt install ./SpanDock_0.2.56_amd64.deb
+sudo apt install ./SpanDock_0.2.69_amd64.deb
 ```
 
 Linux 版では基本のドック、アプリ検索、共通ウィジェットを使用できます。画面の作業領域の予約やアプリ別音量の調整、自動更新は未対応です。
