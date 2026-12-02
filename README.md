@@ -28,12 +28,12 @@ SpanDock は公式の GitHub Releases から更新を取得し、インストー
 
 ## Linux 版
 
-Ubuntu 24.04 LTS（x86-64、X11）向けの [SpanDock 0.2.69 をダウンロード](https://github.com/painfactorywork/SpanDock/releases/download/v0.2.69/SpanDock_0.2.69_amd64.deb)できます。
+Ubuntu 24.04 LTS（x86-64、X11）向けの [SpanDock 0.2.70 をダウンロード](https://github.com/painfactorywork/SpanDock/releases/download/v0.2.70/SpanDock_0.2.70_amd64.deb)できます。
 
 ダウンロード先で次を実行し、アプリ一覧から **SpanDock** を起動します。
 
 ```sh
-sudo apt install ./SpanDock_0.2.69_amd64.deb
+sudo apt install ./SpanDock_0.2.70_amd64.deb
 ```
 
-Linux 版では基本のドック、アプリ検索、共通ウィジェットを使用できます。画面の作業領域の予約やアプリ別音量の調整、自動更新は未対応です。
+Linux版では、モニターごとの起動中アプリ表示、ホバー拡大、アプリ別の音量ミキサー、Wi-FiのSSID選択、Bluetooth機器が報告する電池残量の表示、設定の書き出しに対応します。作業領域の予約はX11の仮想画面の上下端で利用できます。Linux版は新しいDebianパッケージをダウンロードして更新してください。
