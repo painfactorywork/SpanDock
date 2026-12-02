@@ -4,10 +4,10 @@ SpanDock は、Windows のマルチモニターに対応したドックです。
 
 ## インストール（Windows x64）
 
-1. [SpanDock 0.2.69 for Windows x64 をダウンロード](https://github.com/painfactorywork/SpanDock/releases/download/v0.2.69/SpanDock_0.2.69_x64-setup.exe)します。
+1. [SpanDock 0.2.71 for Windows x64 をダウンロード](https://github.com/painfactorywork/SpanDock/releases/download/v0.2.71/SpanDock_0.2.71_x64-setup.exe)します。
 2. インストーラーを起動し、画面の案内に従います。インストール完了後に SpanDock を起動します。
 
-今後のインストーラーは [最新版の配布ページ](https://github.com/painfactorywork/SpanDock/releases/latest)から入手できます。
+各バージョンは [リリース一覧](https://github.com/painfactorywork/SpanDock/releases)に掲載しています。Windows 0.2.71に更新する場合は、上のインストーラーを実行してください。
 
 ## 主な操作
 
@@ -24,7 +24,7 @@ SpanDock は、Windows のマルチモニターに対応したドックです。
 2. 新しい版が見つかったら、「更新して再起動」を押します。
 3. 自動で更新する場合は、「起動時と6時間ごとに自動インストール」をオンにします。
 
-SpanDock は公式の GitHub Releases から更新を取得し、インストーラーの署名を検証してから適用します。配布ファイルの `latest.json` と `.sig` は自動更新用です。
+SpanDock は公式の GitHub Releases から更新を取得し、インストーラーの署名を検証してから適用します。現在の自動更新の配布版は Windows 0.2.69 です。配布ファイルの `latest.json` と `.sig` は自動更新用です。
 
 ## Linux 版
 
