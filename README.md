@@ -4,10 +4,10 @@ SpanDock は、Windows のマルチモニターに対応したドックです。
 
 ## インストール（Windows x64）
 
-1. [SpanDock 0.2.71 for Windows x64 をダウンロード](https://github.com/painfactorywork/SpanDock/releases/download/v0.2.71/SpanDock_0.2.71_x64-setup.exe)します。
+1. [SpanDock 0.2.72 for Windows x64 をダウンロード](https://github.com/painfactorywork/SpanDock/releases/download/v0.2.72/SpanDock_0.2.72_x64-setup.exe)します。
 2. インストーラーを起動し、画面の案内に従います。インストール完了後に SpanDock を起動します。
 
-各バージョンは [リリース一覧](https://github.com/painfactorywork/SpanDock/releases)に掲載しています。Windows 0.2.71に更新する場合は、上のインストーラーを実行してください。
+各バージョンは [リリース一覧](https://github.com/painfactorywork/SpanDock/releases)に掲載しています。Windows 0.2.72に更新する場合は、上のインストーラーを実行してください。
 
 ## 主な操作
 
@@ -28,12 +28,12 @@ SpanDock は公式の GitHub Releases から更新を取得し、インストー
 
 ## Linux 版
 
-Ubuntu 24.04 LTS（x86-64、X11）向けの [SpanDock 0.2.70 をダウンロード](https://github.com/painfactorywork/SpanDock/releases/download/v0.2.70/SpanDock_0.2.70_amd64.deb)できます。
+Ubuntu 24.04 LTS（x86-64、X11）向けの [SpanDock 0.2.72 をダウンロード](https://github.com/painfactorywork/SpanDock/releases/download/v0.2.72/SpanDock_0.2.72_amd64.deb)できます。
 
 ダウンロード先で次を実行し、アプリ一覧から **SpanDock** を起動します。
 
 ```sh
-sudo apt install ./SpanDock_0.2.70_amd64.deb
+sudo apt install ./SpanDock_0.2.72_amd64.deb
 ```
 
 Linux版では、モニターごとの起動中アプリ表示、ホバー拡大、アプリ別の音量ミキサー、Wi-FiのSSID選択、Bluetooth機器が報告する電池残量の表示、設定の書き出しに対応します。作業領域の予約はX11の仮想画面の上下端で利用できます。Linux版は新しいDebianパッケージをダウンロードして更新してください。
