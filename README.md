@@ -4,10 +4,10 @@ SpanDock は、Windows のマルチモニターに対応したドックです。
 
 ## インストール（Windows x64）
 
-1. [SpanDock 0.2.74 for Windows x64 をダウンロード](https://github.com/painfactorywork/SpanDock/releases/download/v0.2.74/SpanDock_0.2.74_x64-setup.exe)します。
+1. [SpanDock 0.2.92 for Windows x64 をダウンロード](https://github.com/painfactorywork/SpanDock/releases/download/v0.2.92/SpanDock_0.2.92_x64-setup.exe)します。
 2. インストーラーを起動し、画面の案内に従います。インストール完了後に SpanDock を起動します。
 
-各バージョンは [リリース一覧](https://github.com/painfactorywork/SpanDock/releases)に掲載しています。Windows 0.2.74に更新する場合は、上のインストーラーを実行してください。
+各バージョンは [リリース一覧](https://github.com/painfactorywork/SpanDock/releases)に掲載しています。Windows 0.2.92に更新する場合は、上のインストーラーを実行してください。
 
 ## 主な操作
 
@@ -20,20 +20,22 @@ SpanDock は、Windows のマルチモニターに対応したドックです。
 
 ## 更新
 
+0.2.92では空のスタックもクリックで開き、見本付きのウィジェット一覧から項目を追加できます。修正・追加機能の詳細は [0.2.92のリリースノート](https://github.com/painfactorywork/SpanDock/releases/tag/v0.2.92) をご覧ください。
+
 1. **設定 → 一般 → SpanDock の更新**を開き、「更新を確認」を押します。
 2. 新しい版が見つかったら、「更新して再起動」を押します。
 3. 自動で更新する場合は、「起動時と6時間ごとに自動インストール」をオンにします。
 
-SpanDock は公式の GitHub Releases から更新を取得し、インストーラーの署名を検証してから適用します。現在の自動更新の配布版は Windows 0.2.69 です。配布ファイルの `latest.json` と `.sig` は自動更新用です。
+SpanDock は公式の GitHub Releases から更新を取得し、インストーラーの署名を検証してから適用します。現在の自動更新の配布版は Windows 0.2.91 です。配布ファイルの `latest.json` と `.sig` は自動更新用です。
 
 ## Linux 版
 
-Ubuntu 24.04 LTS（x86-64、X11）向けの [SpanDock 0.2.74 をダウンロード](https://github.com/painfactorywork/SpanDock/releases/download/v0.2.74/SpanDock_0.2.74_amd64.deb)できます。
+Ubuntu 24.04 LTS（x86-64、X11）向けの [SpanDock 0.2.92 をダウンロード](https://github.com/painfactorywork/SpanDock/releases/download/v0.2.92/SpanDock_0.2.92_amd64.deb)できます。
 
 ダウンロード先で次を実行し、アプリ一覧から **SpanDock** を起動します。
 
 ```sh
-sudo apt install ./SpanDock_0.2.74_amd64.deb
+sudo apt install ./SpanDock_0.2.92_amd64.deb
 ```
 
 Linux版では、モニターごとの起動中アプリ表示、ホバー拡大、アプリ別の音量ミキサー、Wi-FiのSSID選択、Bluetooth機器が報告する電池残量の表示、設定の書き出しに対応します。作業領域の予約はX11の仮想画面の上下端で利用できます。Linux版は新しいDebianパッケージをダウンロードして更新してください。
