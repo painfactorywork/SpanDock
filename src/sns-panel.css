@@ -1,0 +1,42 @@
+header strong {font-size:15px}
+.sns-controls {align-items:center}
+#x-auth[hidden],#x-auth-form[hidden],#accounts[hidden] {display:none!important}
+#x-auth {padding:4px 8px;border-radius:6px;color:var(--accent)}
+#x-auth:hover {background:var(--hover)}
+#refresh {padding:4px 8px;border-radius:6px}
+#refresh:hover {background:var(--hover)}
+#refresh:disabled {opacity:.55}
+#accounts {list-style:none;padding:0 10px;margin:0;overflow:auto}
+.sns-account {display:grid;grid-template-columns:24px minmax(0,1fr) auto;align-items:center;gap:7px;padding:9px 3px;border-bottom:1px solid var(--line)}
+.sns-account:last-child {border-bottom:0}
+.sns-account-logo {display:grid;place-items:center;width:24px;height:24px;color:var(--accent);font-size:15px}
+.sns-account-name,.sns-detail {min-width:0;overflow-wrap:anywhere}
+.sns-account-name button {padding:0;text-align:left}
+.sns-account-actions {display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:4px}
+.sns-account-actions button {color:var(--accent);font-size:11px}
+.sns-account-actions .sns-remove {color:#ffaaa5}
+body.light .sns-account-actions .sns-remove {color:#9b2932}
+.sns-metric {white-space:nowrap}
+.sns-detail {display:block;color:var(--muted);margin-top:2px;font-size:10px}
+.sns-metric {text-align:right;font-size:14px;font-weight:650;font-variant-numeric:tabular-nums}
+.sns-metric small {display:block;color:var(--muted);font-size:9px;font-weight:400}
+#sns-status {margin:10px 13px;color:var(--muted)}
+#x-pending-authorization {margin:0 13px 9px;padding:8px 10px;border:1px solid var(--line);border-radius:7px}
+#x-pending-status {margin:0 0 5px;font-size:12px;line-height:1.5}
+#x-pending-authorization button {color:var(--accent);padding:4px 6px}
+#x-auth-form {flex:1;min-height:0;overflow:auto;padding:0 13px 12px}
+#x-auth-form p {font-size:12px;line-height:1.55;margin:4px 0 7px}
+#x-auth-form label {display:block;margin:8px 0 4px;font-size:12px}
+#x-auth-form input,#x-auth-form select {box-sizing:border-box;width:100%;padding:8px;border:1px solid var(--line);border-radius:7px;background:var(--hover);color:inherit;font:inherit;user-select:text}
+#ig-login-kind {margin-bottom:8px}
+#x-console {padding:3px 0;color:var(--accent);text-decoration:underline}
+#x-callback {display:block;padding:5px 0;user-select:text;overflow-wrap:anywhere}
+#x-callback[hidden] {display:none}
+#x-copy-callback,#x-submit-return {color:var(--accent);padding:5px 0}
+#sns-link-status:empty {display:none}
+#sns-link-status {color:var(--muted);overflow-wrap:anywhere}
+#x-manual-callback {margin:6px 0;color:var(--muted);font-size:12px}
+#x-manual-callback summary {cursor:pointer;color:var(--accent)}
+.sns-auth-actions {display:flex;justify-content:flex-end;gap:5px}
+.sns-auth-actions button {padding:6px 8px;border:1px solid var(--line);border-radius:6px}
+#x-connect {color:var(--accent);background:var(--hover)}

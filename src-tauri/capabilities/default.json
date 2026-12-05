@@ -1,0 +1,18 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Capabilities for the dock windows",
+  "windows": ["dock-*", "settings", "menu", "ai-usage", "widget-menu", "prompt", "calendar", "clock-popup", "volume-popup", "calculator", "github-panel", "sns-*", "weather", "system", "notifications", "notifications-toast", "music-player-*", "launcher-search", "cloud-drive"],
+  "permissions": [
+    "core:default",
+    "core:event:default",
+    "core:window:default",
+    "core:window:allow-close",
+    "core:window:allow-hide",
+    "core:webview:default",
+    "core:app:default",
+    "autostart:allow-enable",
+    "autostart:allow-disable",
+    "autostart:allow-is-enabled"
+  ]
+}

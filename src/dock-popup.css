@@ -1,0 +1,99 @@
+:root { font-family:"Segoe UI Variable","Segoe UI",Meiryo,sans-serif; }
+* { box-sizing:border-box; }
+[hidden] { display:none !important; }
+body {
+  margin:0;
+  --background:#1c212c;
+  --fg:#f3f6ff;
+  --muted:#adb8cb;
+  --line:#ffffff24;
+  --control:#ffffff15;
+  --digit:#303849;
+  --accent:#79aaff;
+  color:var(--fg);
+}
+body.light {
+  --background:#f4f6fb;
+  --fg:#1e293d;
+  --muted:#4c5c76;
+  --line:#14244426;
+  --control:#14244410;
+  --digit:#dce4f2;
+  --accent:#306cc4;
+}
+main {
+  height:100vh;
+  display:flex;
+  flex-direction:column;
+  padding:10px 14px;
+  background:var(--background);
+  border:1px solid var(--line);
+  border-radius:14px;
+}
+header { display:flex; align-items:center; justify-content:space-between; }
+h1 { margin:0; font-size:14px; color:var(--muted); }
+button {
+  border:0;
+  border-radius:7px;
+  min-width:29px;
+  height:29px;
+  background:var(--control);
+  color:var(--fg);
+  font:inherit;
+  cursor:pointer;
+}
+button:hover:not(:disabled) { outline:1px solid var(--line); }
+button:disabled { opacity:.5; cursor:default; }
+button:focus-visible,input:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+.clock-content { flex:1; display:grid; place-content:center; justify-items:center; gap:14px; }
+#clock-time { font-family:Consolas,"Liberation Mono",monospace; white-space:nowrap; font-size:min(18vw,35vh); font-weight:650; line-height:1; font-variant-numeric:tabular-nums; font-feature-settings:"tnum" 1; }
+#clock-date { color:var(--muted); font-size:min(3.3vw,6vh); }
+.clock-popup[data-style="segment"] #clock-time { font-family:Consolas,monospace; color:var(--accent); }
+.clock-popup[data-style="flip"] #clock-time { display:flex; gap:.08em; align-items:center; font-size:min(15vw,30vh); }
+.flip-digits {
+  display:inline-block;
+  box-sizing:content-box;
+  width:2ch;
+  text-align:center;
+  padding:.15em .14em;
+  border-radius:.12em;
+  background:linear-gradient(var(--digit) 49%,var(--line) 49% 51%,var(--digit) 51%);
+}
+#clock-face {
+  width:min(48vw,62vh);
+  aspect-ratio:1;
+  position:relative;
+  border:2px solid var(--line);
+  border-radius:50%;
+  background:var(--control);
+}
+#clock-face::after { content:""; position:absolute; inset:calc(50% - 4px); border-radius:50%; background:var(--accent); }
+#clock-face i {
+  position:absolute;
+  left:50%;
+  bottom:50%;
+  width:4px;
+  height:39%;
+  border-radius:4px;
+  background:var(--fg);
+  transform:translateX(-50%) rotate(var(--angle,0deg));
+  transform-origin:center bottom;
+}
+#clock-face #hour { height:27%; width:6px; }
+#clock-face #second { width:2px; height:43%; background:var(--accent); }
+.volume-controls {
+  display:grid;
+  grid-template-columns:30px minmax(0,1fr) 4ch;
+  align-items:center;
+  gap:10px;
+}
+.volume-row { padding:3px 0 6px; }
+.volume-label { display:block; font-size:12px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.volume-controls input { width:100%; margin:0; accent-color:var(--accent); cursor:pointer; }
+.volume-controls output { font-size:12px; font-variant-numeric:tabular-nums; text-align:right; }
+#system-volume { padding:5px 0; border-bottom:1px solid var(--line); }
+.app-volumes { flex:1; min-height:0; display:flex; flex-direction:column; padding-top:6px; }
+.app-volumes h2 { margin:0 0 4px; font-size:12px; color:var(--muted); }
+#streams { overflow:auto; scrollbar-width:thin; padding:0 4px 4px; }
+#no-streams { margin:5px 0; font-size:12px; color:var(--muted); }
+#status { color:var(--muted); font-size:11px; }

@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>SpanDock</title>
+    <link rel="stylesheet" href="style.css" /><link rel="stylesheet" href="ai-usage-view.css" /><link rel="stylesheet" href="sns-brand.css" />
+  <link rel="stylesheet" href="widget-theme.css">
+</head>
+  <body>
+    <div id="dock">
+      <!-- Clock / date -->
+      <section class="widget" id="w-clock" title="クリックで時計を拡大（右クリックでカレンダーと設定）">
+        <div id="clock-render"></div>
+      </section>
+
+      <div class="divider"></div>
+
+      <!-- Weather -->
+      <section class="widget widget-btn" id="w-weather" title="天気の詳細を開く">
+        <div class="wx-icon" id="wx-icon">･･･</div>
+        <div class="wx-main">
+          <div class="wx-temp" id="wx-temp">--°</div>
+          <div class="wx-city" id="wx-city">読み込み中</div>
+        </div>
+      </section>
+
+      <div class="divider"></div>
+
+      <!-- System: CPU / RAM / NET -->
+      <section class="widget widget-btn" id="w-sys" title="SpanDockシステムモニターを開く">
+        <div class="stat">
+          <span class="stat-label">CPU</span>
+          <div class="bar"><i id="cpu-bar"></i></div>
+          <span class="stat-val" id="cpu-val">--%</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">RAM</span>
+          <div class="bar"><i id="ram-bar"></i></div>
+          <span class="stat-val" id="ram-val">--%</span>
+        </div>
+        <div class="stat net">
+          <span class="stat-val" id="net-down">↓ --</span>
+          <span class="stat-val" id="net-up">↑ --</span>
+        </div>
+      </section>
+
+      <div class="divider"></div>
+
+      <!-- SNS follower counts -->
+      <section class="widget widget-btn" id="w-sns" title="Xをミニブラウザーで開く">
+        <div class="sns" id="sns"></div>
+      </section>
+      <section class="widget widget-btn" id="w-sns-youtube" title="YouTubeをミニブラウザーで開く。右クリックでアカウント一覧">
+        <div class="sns" id="sns-youtube"></div>
+      </section>
+      <section class="widget widget-btn" id="w-sns-instagram" title="Instagramをミニブラウザーで開く。右クリックでアカウント一覧">
+        <div class="sns" id="sns-instagram"></div>
+      </section>
+
+      <div class="divider"></div>
+
+      <!-- AI service status -->
+      <section class="widget widget-btn" id="w-ai" title="AI使用量・残り枠を開く">
+        <div class="ai" id="ai"></div>
+      </section>
+
+      <div class="divider"></div>
+
+      <!-- Timer & Stopwatch -->
+      <section class="widget" id="w-time-tools">
+        <div class="tt" id="tt-timer" data-widget-control title="タイマー（クリックで開始/一時停止・右の↺でリセット、長さはダブルクリック）">
+          <span class="tt-ico">⏱</span>
+          <span class="tt-val" id="timer-val">05:00</span>
+          <span class="tt-reset" id="timer-reset">↺</span>
+        </div>
+        <div class="tt" id="tt-sw" data-widget-control title="ストップウォッチ（クリックで開始/一時停止・右の↺でリセット）">
+          <span class="tt-ico">⏲</span>
+          <span class="tt-val" id="sw-val">00:00</span>
+          <span class="tt-reset" id="sw-reset">↺</span>
+        </div>
+      </section>
+
+      <div class="divider"></div>
+
+      <!-- ToDo -->
+      <section class="widget" id="w-todo" title="ToDo">
+        <span class="td-ico">✓</span>
+        <span class="td-count" id="todo-count">0/0</span>
+        <span class="td-top" id="todo-top" data-widget-control title="クリックで完了">タスクなし</span>
+        <button class="td-add" id="todo-add" title="追加">＋</button>
+      </section>
+
+      <div class="divider"></div>
+
+      <!-- Memo -->
+      <section class="widget widget-btn" id="w-memo" title="メモ（クリックで編集）">
+        <span class="memo-ico">📝</span>
+        <span class="memo-preview" id="memo-preview">メモ</span>
+      </section>
+
+      <div class="divider"></div>
+
+      <!-- Disk free space -->
+      <section class="widget" id="w-disk" title="ディスク空き容量">
+        <div class="disks" id="disks"></div>
+      </section>
+
+      <div class="divider"></div>
+
+      <!-- Crypto -->
+      <section class="widget widget-btn" id="w-crypto" title="暗号資産（クリックで銘柄変更）">
+        <div class="crypto" id="crypto"></div>
+      </section>
+
+      <div class="divider"></div>
+
+      <!-- FX -->
+      <section class="widget widget-btn" id="w-fx" title="為替（クリックで通貨ペア変更）">
+        <div class="fx" id="fx"></div>
+      </section>
+
+      <div class="divider"></div>
+
+      <!-- World clock -->
+      <section class="widget widget-btn" id="w-world" title="世界時計（クリックで都市変更）">
+        <div class="world" id="world"></div>
+      </section>
+
+      <div class="divider"></div>
+
+      <!-- Pomodoro -->
+      <section class="widget" id="w-pomo" title="ポモドーロ（クリックで開始/一時停止・↺でリセット）">
+        <span class="pomo-ico" id="pomo-ico" aria-hidden="true"></span>
+        <span class="tt-val" id="pomo-val">25:00</span>
+        <span class="pomo-phase" id="pomo-phase">集中</span>
+        <span class="tt-reset" id="pomo-reset">↺</span>
+      </section>
+
+      <div class="divider"></div>
+
+      <!-- GitHub -->
+      <section class="widget widget-btn" id="w-github" title="GitHub（クリックで設定）">
+        <div class="gh" id="gh"><span class="gh-empty">GitHub</span></div>
+      </section>
+
+      <div class="divider"></div>
+
+      <!-- Calendar (ICS) -->
+      <section class="widget widget-btn" id="w-cal" title="カレンダーを開く">
+        <span class="cal-ico">📅</span>
+        <span class="cal-next" id="cal-next">カレンダー</span>
+      </section>
+
+      <div class="divider"></div>
+
+      <!-- Quick settings -->
+      <section class="widget" id="w-quick" title="クイック設定">
+        <button class="qs" data-ms="network-wifi" title="Wi-Fi 設定">📶</button>
+        <button class="qs" data-ms="bluetooth" title="Bluetooth" aria-label="Bluetooth">ᛒ<span class="qs-battery" aria-hidden="true"></span></button>
+        <button class="qs" data-ms="display" title="画面 設定">🖥</button>
+        <button class="qs" data-ms="sound" title="音量（ホイールで変更）" aria-label="音量"><span class="qs-speaker" aria-hidden="true">🔊</span><span class="qs-volume" aria-hidden="true"></span></button>
+        <button class="qs" data-ms="task-view" title="ウィンドウ一覧（Win＋Tab）" aria-label="ウィンドウ一覧"><span class="task-view-icon" aria-hidden="true"></span></button>
+      </section>
+
+      <div class="divider"></div>
+
+      <!-- Settings -->
+      <section class="widget" id="w-tray" title="タスクトレイ">
+        <button type="button" id="tray-overflow-toggle" class="tray-icon" title="通知領域のアイコンを表示" aria-label="通知領域のアイコンを表示" aria-haspopup="dialog"><span aria-hidden="true">⌃</span></button>
+        <div id="tray-inline" role="group" aria-label="通知領域のアイコン" hidden></div>
+      </section>
+      <div class="divider"></div>
+      <section class="widget widget-btn" id="w-settings" title="設定">
+        <span class="set-ico">⚙</span>
+      </section>
+
+      <div class="divider"></div>
+
+      <!-- App launcher -->
+      <section class="widget launcher" id="w-apps" aria-label="アプリ">
+        <div class="apps" id="apps"><button class="app add" id="app-add" title="アプリを追加" aria-label="アプリを追加">＋</button></div>
+      </section>
+    </div>
+
+    <button type="button" id="dock-layout-button" title="ドックを切り替え" aria-label="ドックを切り替え" aria-haspopup="menu" hidden>⇄</button>
+    <button type="button" id="dock-menu-button" title="ドックメニュー" aria-label="ドックメニュー" aria-haspopup="menu" hidden>⋯</button>
+    <div id="dd-prompt" class="dd-prompt" hidden><div class="dd-prompt-card" role="dialog" aria-modal="true"><div class="dd-prompt-message" id="dd-prompt-message"></div><input id="dd-prompt-input" autocomplete="off" /><div class="dd-prompt-actions"><button id="dd-prompt-cancel">キャンセル</button><button id="dd-prompt-ok">OK</button></div></div></div>
+    <script src="widget-catalog.js"></script>
+    <script src="stack-store.js"></script>
+    <script src="stack-layout.js"></script>
+    <script src="calendar-data.js"></script>
+    <script src="weather-data.js"></script>
+    <script src="sns-data.js"></script>
+    <script src="catalog-widgets.js"></script>
+    <script src="cloud-status.js"></script>
+    <script src="extras.js"></script>
+    <script src="magnify.js"></script>
+    <script src="icon-loader.js"></script>
+    <script src="widget-menus.js"></script>
+    <script src="ai-usage-model.js"></script><script src="ai-usage-view.js"></script>
+    <script src="notifications-data.js"></script>
+    <script src="system-widgets.js"></script>
+    <script src="dock-display.js"></script>
+    <script src="widget-theme.js"></script>
+  <script src="updates.js"></script><script src="app.js"></script>
+  </body>
+</html>
+

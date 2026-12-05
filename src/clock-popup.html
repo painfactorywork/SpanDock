@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SpanDock 時計</title>
+  <link rel="stylesheet" href="dock-popup.css">
+<link rel="stylesheet" href="widget-theme.css">
+</head>
+<body class="clock-popup">
+  <main>
+    <header><h1 id="clock-name">時計</h1><button id="close" aria-label="閉じる">×</button></header>
+    <div class="clock-content">
+      <time id="clock-time"></time>
+      <div id="clock-face" hidden role="img"><i id="hour"></i><i id="minute"></i><i id="second"></i></div>
+      <div id="clock-date"></div>
+    </div>
+  </main>
+  <script src="widget-theme.js"></script>
+  <script src="clock-popup.js"></script>
+</body>
+</html>

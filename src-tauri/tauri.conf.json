@@ -1,0 +1,53 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "SpanDock",
+  "version": "0.2.98",
+  "identifier": "com.dualdock.app",
+  "build": {
+    "frontendDist": "../src"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [],
+    "security": {
+      "csp": "default-src 'self'; connect-src 'self' ipc: http://ipc.localhost https://api.open-meteo.com https://geocoding-api.open-meteo.com; img-src 'self' data: blob: https://i.ytimg.com https://lh3.googleusercontent.com https://yt3.googleusercontent.com https://i.scdn.co https://*.mzstatic.com https://m.media-amazon.com; style-src 'self' 'unsafe-inline'; script-src 'self'"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": [
+      "msi",
+      "nsis"
+    ],
+    "windows": {
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper",
+        "silent": true
+      },
+      "nsis": {
+        "installMode": "currentUser",
+        "compression": "zlib",
+        "languages": [
+          "Japanese",
+          "English"
+        ],
+        "installerHooks": "windows/executable-upgrade.nsh"
+      }
+    },
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/icon.png",
+      "icons/icon.ico"
+    ],
+    "createUpdaterArtifacts": true
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDBEN0NBNzcyNTMxREUwNTgKUldSWTRCMVRjcWQ4RFJIY3pTeXFnUHFwMFdVZlREbkEvWTlyZnNGT1lNb3Zpa2ZjMVVBdHJXYXMK",
+      "windows": {
+        "installMode": "quiet"
+      }
+    }
+  }
+}

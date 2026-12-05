@@ -1,0 +1,31 @@
+header strong {font-size:16px}
+.calendar-controls {align-items:center}
+.calendar-controls button {min-height:26px;min-width:23px;border-radius:6px;padding:0 5px}
+.calendar-controls button:hover {background:var(--hover)}
+.calendar-grid {display:grid;grid-template-columns:repeat(7,1fr);gap:2px;margin:0 12px;text-align:center}
+#weekdays {margin-bottom:5px;color:var(--muted)}
+#days button {height:30px;border-radius:7px;position:relative}
+#days button:hover {background:var(--hover)}
+#days .other-month {color:var(--muted)}
+#days [aria-current="date"] {color:var(--accent);font-weight:700}
+#days [aria-pressed="true"] {background:var(--hover);outline:1px solid var(--accent);outline-offset:-1px}
+.calendar-dots {display:flex;justify-content:center;gap:2px;position:absolute;inset:auto 0 2px}
+.calendar-dots i {width:4px;height:4px;border-radius:50%}
+#calendar-view {display:flex;flex-direction:column;flex:1;min-height:0}
+#calendar-view[hidden],#calendar-editor[hidden] {display:none}
+#calendar-editor {flex:1;min-height:0;overflow:auto;padding:0 14px 12px}
+#calendar-feeds fieldset {display:grid;grid-template-columns:auto auto auto;gap:7px;margin:0 0 8px;border:1px solid var(--line);border-radius:8px;padding:8px}
+#calendar-feeds label {display:flex;align-items:center;gap:6px}
+#calendar-feeds label:nth-child(-n+2) {grid-column:1/-1}
+#calendar-feeds input:not([type=checkbox]):not([type=color]) {flex:1;min-width:0;background:var(--hover);color:inherit;border:1px solid var(--line);border-radius:5px;padding:5px}
+#calendar-feeds input[type=color] {width:34px;height:24px;padding:0}
+#calendar-editor button {padding:5px 8px;background:var(--hover);border-radius:5px}
+.feed-actions {display:flex;gap:6px;flex-wrap:wrap}
+#feed-error {color:#d96e6e}
+.calendar-agenda {flex:1;min-height:0;overflow:auto;margin-top:10px;padding:11px 14px;border-top:1px solid var(--line)}
+.calendar-agenda ul {list-style:none;margin:6px 0;padding:0}
+.calendar-agenda li {display:flex;align-items:baseline;gap:8px;padding:4px 0 4px 7px;border-inline-start:3px solid transparent;overflow-wrap:anywhere}
+.calendar-agenda time {flex:none;color:var(--accent);min-width:35px}
+#calendar-status {margin:6px 0;color:var(--muted)}
+
+.calendar-agenda li small {display:block;color:var(--muted)}

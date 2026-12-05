@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>SpanDock カレンダー</title>
+  <link rel="stylesheet" href="widget-menu.css">
+  <link rel="stylesheet" href="calendar.css">
+<link rel="stylesheet" href="widget-theme.css">
+</head>
+<body>
+  <main aria-label="カレンダー">
+    <header>
+      <strong id="month" aria-live="polite"></strong>
+      <div class="calendar-controls">
+        <button id="previous" aria-label="前の月">‹</button>
+        <button id="today">今日</button>
+        <button id="next" aria-label="次の月">›</button>
+        <button id="edit-feeds">購読</button>
+        <button id="close" aria-label="閉じる">×</button>
+      </div>
+    </header>
+    <div id="calendar-view">
+    <div class="calendar-grid" id="weekdays" aria-hidden="true">
+      <span>日</span><span>月</span><span>火</span><span>水</span><span>木</span><span>金</span><span>土</span>
+    </div>
+    <div class="calendar-grid" id="days" aria-label="日付"></div>
+    <section class="calendar-agenda" aria-label="選択日の予定">
+      <strong id="selected"></strong>
+      <ul id="agenda"></ul>
+      <p id="calendar-status" role="status"></p>
+    </section>
+    </div>
+    <form id="calendar-editor" hidden>
+      <div id="calendar-feeds"></div>
+      <p id="feed-error" role="alert"></p>
+      <div class="feed-actions">
+        <button type="button" id="add-feed">カレンダーを追加</button>
+        <button type="button" id="cancel-feeds">キャンセル</button>
+        <button type="submit">保存</button>
+      </div>
+    </form>
+  </main>
+  <script src="calendar-data.js"></script>
+  <script src="widget-theme.js"></script>
+  <script src="calendar.js"></script>
+</body>
+</html>

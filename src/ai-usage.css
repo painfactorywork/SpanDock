@@ -1,0 +1,41 @@
+﻿:root{color-scheme:dark;font-family:"Segoe UI",sans-serif;background:#15171d;color:#e8eaf2}body{max-width:950px;margin:auto;padding:24px}header{display:flex;justify-content:space-between;align-items:center}h1{font-size:24px;margin:0}header p,#notice,details{color:#adb5c8;font-size:13px;line-height:1.7}button,input,select{font:inherit;border:1px solid #424b61;border-radius:7px;background:#242a37;color:inherit;padding:8px 12px}button{cursor:pointer}button:hover{background:#35425c}main{display:grid;gap:12px;margin:16px 0}.usage-card{padding:16px;background:#202530;border:1px solid #343e50;border-radius:12px}.usage-card h2{font-size:16px;margin:0}.usage-card .value{font-size:22px;font-weight:600;margin:12px 0}.usage-card p{font-size:12px;color:#b3bdcf}.actions{display:flex;gap:8px;flex-wrap:wrap}.usage-card progress{width:100%;height:9px;accent-color:#81a9ff}#error,#form-error{color:#ffb4ab}dialog{color:inherit;background:#202530;border:1px solid #56617b;border-radius:12px;width:min(480px,85vw);max-height:85vh;overflow:auto}dialog::backdrop{background:#0009}form{display:grid;gap:12px}label{display:grid;gap:5px;font-size:13px}fieldset{display:grid;gap:10px;border:1px solid #424b61}footer{display:flex;justify-content:flex-end;gap:8px}details{margin-top:22px}summary{cursor:pointer}.stale{color:#ffd18a!important}
+main{grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
+header{flex-wrap:wrap;gap:12px}
+body {
+  margin: 0;
+  padding: 14px;
+  min-height: 100dvh;
+  box-sizing: border-box;
+  background: #15171d;
+  border: 1px solid #343e50;
+  border-radius: 14px;
+}
+:root { background: transparent; }
+header {
+  position: sticky;
+  top: -14px;
+  z-index: 1;
+  margin: -14px -14px 0;
+  padding: 12px 14px;
+  background: #15171d;
+  border-bottom: 1px solid #343e50;
+}
+h1 { font-size: 17px; }
+header .actions { gap: 5px; }
+button { padding: 5px 8px; font-size: 13px; }
+main { grid-template-columns: 1fr; gap: 7px; margin: 10px 0; }
+.usage-card { padding: 9px 12px; }
+.usage-card p { margin: 3px 0 6px; }
+.usage-card .ai-quota-tile { max-width: 100%; }
+#notice, details { margin: 10px 0; line-height: 1.5; }
+#close { font-size: 16px; line-height: 1; }
+dialog { box-sizing: border-box; }
+body.light { color-scheme: light; background: #f0f3f8; color: #1a2536; }
+.light header { background: #f0f3f8; }
+.light .usage-card, .light dialog { background: #fff; border-color: #c6d1e0; }
+.light button, .light input, .light select { background: #e7edf6; border-color: #b8c8dc; }
+.light button:hover { background: #dbe7f9; }
+.light #notice, .light details, .light .usage-card p { color: #4f5f75; }
+.light #error, .light #form-error { color: #a32927; }
+.light .stale { color: #855300 !important; }
+#setup-value { box-sizing:border-box; width:100%; }

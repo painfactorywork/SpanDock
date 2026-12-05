@@ -1,0 +1,17 @@
+.sns-brand {
+  display:inline-block;
+  flex:0 0 18px;
+  width:18px;
+  height:18px;
+  border-radius:5px;
+  background-position:center;
+  background-repeat:no-repeat;
+  background-size:contain;
+}
+.sns-brand-x {background-image:url("service-icons/x.png")}
+.sns-brand-youtube {background-image:url("service-icons/youtube.png")}
+.sns-brand-instagram {background-image:url("service-icons/instagram.png")}
+.sns-brand-tiktok {background-image:url("service-icons/tiktok.png")}
+.sns-brand-whatsapp {background-image:url("service-icons/whatsapp.png")}
+.sns-app-label {display:flex;align-items:center;gap:4px}
+.sns-app-label .sns-brand {width:14px;height:14px;flex-basis:14px}

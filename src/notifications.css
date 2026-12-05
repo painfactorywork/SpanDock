@@ -1,0 +1,15 @@
+header strong {font-size:14px}
+#notice-list {
+  margin:0; padding:0 12px 12px; min-height:0; overflow:auto;
+  list-style:none; scrollbar-width:thin;
+}
+#notice-list li {padding:10px 4px; border-top:1px solid var(--line)}
+.notice-heading {display:flex; align-items:baseline; justify-content:space-between; gap:8px}
+.notice-heading strong {min-width:0; overflow-wrap:anywhere}
+.notice-heading time {flex:none; color:var(--muted); font-size:11px}
+#notice-list p {margin:5px 0 0; overflow-wrap:anywhere}
+#empty {margin:12px 16px; color:var(--muted)}
+.notification-toast main {border-color:var(--notification-accent,var(--accent)); border-left-width:3px}
+.notification-toast #notice-list {overflow:hidden}
+.notification-toast #notice-list strong {overflow:hidden; white-space:nowrap; text-overflow:ellipsis}
+.notification-toast #notice-list p {display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden}

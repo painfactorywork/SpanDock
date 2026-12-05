@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>SpanDock システムモニター</title>
+  <link rel="stylesheet" href="widget-menu.css">
+  <link rel="stylesheet" href="system-panel.css">
+<link rel="stylesheet" href="widget-theme.css">
+</head>
+<body>
+  <main aria-labelledby="system-heading">
+    <header>
+      <div><strong id="system-heading">システムモニター</strong><span>2秒ごとに更新</span></div>
+      <button id="close" aria-label="閉じる">×</button>
+    </header>
+    <div class="monitor-body">
+      <div class="meters">
+        <section class="meter" aria-labelledby="cpu-label"><span id="cpu-label">CPU</span><strong id="cpu">—</strong></section>
+        <section class="meter" aria-labelledby="ram-label"><span id="ram-label">メモリ</span><strong id="ram">—</strong><small id="ram-total"></small></section>
+        <section class="meter" aria-labelledby="network-label"><span id="network-label">ネットワーク</span><strong id="network">—</strong></section>
+      </div>
+      <div class="monitor-charts">
+        <section class="monitor-chart" aria-label="CPUとメモリの推移">
+          <div class="chart-legend"><span class="cpu">CPU</span><span class="ram">メモリ</span></div>
+          <svg viewBox="0 0 250 62" aria-hidden="true">
+            <path class="grid" d="M0 10H250 M0 31H250 M0 52H250"/>
+            <polyline id="cpu-history" class="cpu"/><polyline id="ram-history" class="ram"/>
+          </svg>
+        </section>
+        <section class="monitor-chart" aria-label="ネットワーク速度の推移">
+          <div class="chart-legend"><span class="download">受信</span><span class="upload">送信</span></div>
+          <svg viewBox="0 0 250 62" aria-hidden="true">
+            <path class="grid" d="M0 10H250 M0 31H250 M0 52H250"/>
+            <polyline id="download-history" class="download"/><polyline id="upload-history" class="upload"/>
+          </svg>
+        </section>
+      </div>
+      <div class="monitor-process-heading">
+        <strong>負荷の高いプロセス</strong>
+        <div class="monitor-sort" aria-label="並べ替え">
+          <button id="sort-cpu" aria-pressed="true">CPU順</button>
+          <button id="sort-ram" aria-pressed="false">メモリ順</button>
+        </div>
+      </div>
+      <table id="processes" aria-label="プロセス別の負荷">
+        <thead><tr><th scope="col">プロセス</th><th scope="col">CPU</th><th scope="col">メモリ</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <p id="monitor-status" role="status"></p>
+    </div>
+  </main>
+  <script src="widget-theme.js"></script>
+  <script src="system-panel.js"></script>
+</body>
+</html>

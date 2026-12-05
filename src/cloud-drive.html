@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>SpanDock クラウド</title>
+  <link rel="stylesheet" href="widget-menu.css">
+  <style>
+    .details {display:grid;gap:9px;overflow:auto;padding:5px 12px 8px}
+    section {padding:8px 10px;border:1px solid var(--line);border-radius:8px}
+    h2 {font-size:11px;color:var(--muted);margin:0 0 5px}
+    p {margin:4px 0;overflow-wrap:anywhere}
+    .traffic-meters {display:grid;gap:5px;margin:7px 0}
+    .traffic-meter {display:grid;grid-template-columns:2em minmax(0,1fr) 7em;align-items:center;gap:8px}
+    .traffic-meter output {text-align:right;font-variant-numeric:tabular-nums}
+    .traffic-meter meter {width:100%;height:8px}
+    .traffic-meter meter::-webkit-meter-bar {background:var(--hover);border:0;border-radius:5px}
+    .traffic-meter meter::-webkit-meter-optimum-value {background:var(--accent);border-radius:5px}
+    #send-meter::-webkit-meter-optimum-value {background:color-mix(in srgb,var(--accent) 64%,#d28baf)}
+    #sync-progress {width:100%;height:8px;accent-color:var(--accent)}
+    #sync-report {white-space:pre-line}
+    #traffic-scale {color:var(--muted);font-size:10px}
+    .sync-list {display:grid;gap:5px;list-style:none;margin:6px 0;padding:0;font-variant-numeric:tabular-nums}
+    .sync-list[hidden] {display:none}
+    .sync-list li {background:var(--hover);border-radius:5px;padding:5px 7px;overflow-wrap:anywhere}
+    #sync-file-note {color:var(--muted);font-size:11px}
+    .buttons {display:flex;gap:6px;flex-wrap:wrap;padding:0 12px 6px}
+    .buttons button {border-radius:6px;background:var(--hover);padding:6px 8px}
+  </style>
+  <script defer src="cloud-status.js"></script>
+  <script defer src="widget-theme.js"></script>
+  <script defer src="cloud-drive.js"></script>
+<link rel="stylesheet" href="widget-theme.css">
+</head>
+<body>
+  <main>
+    <header><div><strong id="provider">クラウド</strong></div><button id="close" aria-label="閉じる">×</button></header>
+    <div class="details">
+      <section><h2>ローカル保存先のドライブ</h2><p id="storage">—</p><p id="folder"></p></section>
+      <section>
+        <h2>PC全体の通信</h2>
+        <div class="traffic-meters">
+          <div class="traffic-meter"><label for="receive-meter">受信</label><meter id="receive-meter" min="0" value="0"></meter><output id="receive-rate">—</output></div>
+          <div class="traffic-meter"><label for="send-meter">送信</label><meter id="send-meter" min="0" value="0"></meter><output id="send-rate">—</output></div>
+        </div>
+        <p id="traffic-scale"></p><p id="transfer-total">—</p>
+      </section>
+      <section><h2>同期クライアントと転送状況</h2><p id="client">確認中</p><progress id="sync-progress" max="100" aria-label="同期の進行状況" hidden></progress><p id="transfer">確認中</p><ul class="sync-list" id="sync-transfers" aria-label="転送の内訳" hidden></ul><p id="sync-report" hidden></p></section>
+      <section><h2>同期中のファイル</h2><ul class="sync-list" id="sync-files"></ul><p id="sync-file-note"></p></section>
+      <section id="recent-dropbox" hidden><h2>Dropbox内で最近更新されたファイル</h2><ul class="sync-list" id="recent-files"></ul><p id="recent-note"></p></section>
+    </div>
+    <div class="buttons">
+      <button id="local" hidden>保存先を開く</button>
+      <button id="dropbox-sync" hidden>Dropboxで同期中のファイルを確認</button>
+      <button id="dropbox-quota" hidden>Dropbox のクラウド使用量</button>
+      <button id="view-client" hidden>クライアントを開く</button>
+      <button id="view-web">Web版を開く</button>
+    </div>
+    <p id="error" role="status"></p>
+  </main>
+</body>
+</html>

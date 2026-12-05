@@ -1,0 +1,46 @@
+[package]
+name = "dualdock"
+version = "0.2.98"
+description = "A multi-monitor desktop dock"
+edition = "2021"
+rust-version = "1.77"
+
+[features]
+custom-protocol = ["tauri/custom-protocol"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon", "image-png"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sysinfo = "=0.32.1"
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"] }
+tauri-plugin-autostart = "2"
+tauri-plugin-updater = "2"
+base64 = "0.22"
+tokio = { version = "1", features = ["rt", "sync", "macros", "time"] }
+
+# Windows-only: used for the taskbar-style AppBar space reservation.
+# Pinned to the same `windows` version Tauri uses so HWND types match.
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62", features = ["Foundation", "Foundation_Collections", "Devices_Enumeration", "Devices_Radios", "Devices_Bluetooth", "Media_Control", "Storage_Streams", "Win32_Media_Audio", "Win32_Media_Audio_Endpoints", "Win32_System_Com_StructuredStorage", "Win32_System_WinRT", "Win32_Foundation", "Win32_NetworkManagement_WiFi", "Win32_NetworkManagement_Ndis", "Win32_Graphics_Dwm", "Win32_Graphics_Gdi", "Win32_System_LibraryLoader", "Win32_Storage_Packaging_Appx", "Win32_UI_Shell", "Win32_UI_Shell_Common", "Win32_Storage_FileSystem", "Win32_System_Com", "Win32_System_Power", "Win32_System_Threading", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_WindowsAndMessaging"] }
+windows-collections = "=0.3.2"
+raw-window-handle = "0.6"
+systray-util = { path = "../vendor/systray-util" }
+image = { version = "0.25", default-features = false, features = ["png"] }
+webview2-com = "0.39"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+gio = "0.18"
+gtk = "0.18"
+chrono = "0.4"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"
+

@@ -1,0 +1,19 @@
+.tools-tabs,.tools-units,.tools-actions {display:flex;gap:8px;align-items:end;margin:10px 0}
+.tools-tabs button,.tools-actions button{padding:0 10px}
+.tools-tabs [aria-pressed="true"]{outline:1px solid var(--accent)}
+main{min-height:0}
+form{display:grid;gap:9px;overflow:auto}
+label{display:grid;gap:4px;font-size:12px}
+input,select{min-width:0;padding:7px;background:var(--background);color:var(--fg);border:1px solid var(--line);border-radius:7px;font:inherit}
+output{display:block;font:650 21px/1.25 Consolas,monospace;color:var(--accent);overflow-wrap:anywhere}
+.tools-units label{flex:1}
+.tools-keys{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}
+.tools-keys button{height:32px}
+.tools-keys button[type="submit"]{color:var(--accent)}
+.tool-list{overflow:auto;min-height:0}
+.tool-list h2{font-size:14px;margin:.8em 0 .3em}
+.tool-list ul{list-style:none;margin:0;padding:0}
+.tool-list li{display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-bottom:1px solid var(--line);font-size:12px;align-items:center}
+.tool-list li button{height:auto;min-height:28px;text-align:left;padding:4px 7px;overflow-wrap:anywhere}
+.tool-list small{color:var(--muted);text-align:right}
+#tool-status{margin:5px 0;color:var(--muted);font-size:12px}

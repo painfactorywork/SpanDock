@@ -1,0 +1,20 @@
+<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AI 使用量・残り枠</title><link rel="stylesheet" href="ai-usage.css"><link rel="stylesheet" href="ai-usage-view.css"><link rel="stylesheet" href="widget-theme.css">
+</head><body class="ai-usage-popup">
+<header><h1>AI 使用量・残り枠</h1><div class="actions"><button id="add">＋ 項目を追加</button><button id="refresh">更新</button><button id="close" aria-label="閉じる">×</button></div></header>
+<p id="notice">最終取得から15分を過ぎた値には「古い値」と表示します。</p>
+<p id="error" role="alert"></p><main id="rows"></main>
+<details><summary>自動取得の設定</summary>
+<p>CodexとAntigravityは、インストール済みのCLIから使用量を取得します。</p>
+<div class="actions"><button id="configure-claude">Claude Codeを連携</button><button id="prepare-browser">Edge・Chrome連携を準備</button></div>
+<p>ClaudeとMuseは各項目の「使用量を取得」から開けます。初回は表示された画面でサインインします。Claudeは設定の「使用量」、Museは設定の「一般」から「使用量」を表示すると自動で反映されます。</p>
+<p>Gemini WebとMuseを取得するには、拡張機能ページでデベロッパーモードを有効にし、「パッケージ化されていない拡張機能を読み込む」で準備ボタンが開いたフォルダーを選んでください。すでに読み込んでいる場合は拡張機能を再読み込みしてください。</p>
+<p>ブラウザーでサインインし、Geminiの使用量ページまたはMuseの使用量パネルを開きます。</p>
+<p id="setup-status" role="status"></p>
+<input id="setup-value" type="text" aria-label="連携に使うパスまたはコマンド" readonly hidden>
+</details>
+<dialog id="editor"><form id="form"><h2>使用量の項目</h2><label>表示名<input id="name" required maxlength="80"></label><label>サービス<select id="provider"><option value="chatgpt">ChatGPT</option><option value="codex">Codex</option><option value="claude">Claude</option><option value="gemini">Gemini（Antigravity）</option><option value="gemini-web">Gemini Web</option><option value="muse">Muse（Meta）</option><option value="grok">Grok</option><option value="glm">GLM</option><option value="opencode">OpenCode</option><option value="opencode-plan">OpenCode Plan</option><option value="cursor">Cursor</option><option value="custom">その他</option></select></label><label>取得方法<select id="mode"><option value="auto">自動（対応サービス）</option><option value="manual">手入力</option></select></label><label>枠<select id="scope"><option value="primary">Codex 短期枠</option><option value="secondary">Codex 長期枠</option><option value="five_hour">Claude 5時間</option><option value="seven_day">Claude 週間</option><option value="plan">標準の枠</option><option value="weekly">Gemini 週間枠</option><option value="flash">Gemini Flash（Gemini CLI）</option></select></label><fieldset id="manual"><legend>手入力の値</legend><label>使用量<input id="used" type="number" min="0" step="any"></label><label>上限<input id="limit" type="number" min="0.000001" step="any"></label><label>単位<input id="unit" maxlength="20" placeholder="%、回、tokens、USD など"></label><label>リセット日時（任意）<input id="reset" type="datetime-local"></label></fieldset><label>確認ページ（https、任意）<input id="url" type="url"></label><p id="form-error" role="alert"></p><footer><button type="button" id="cancel">キャンセル</button><button type="submit">保存</button></footer></form></dialog>
+<script src="ai-usage-model.js"></script><script src="ai-usage-view.js"></script><script src="widget-theme.js"></script>
+  <script src="ai-usage.js"></script></body></html>
+
+
+

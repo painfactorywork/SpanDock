@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SpanDock 通知</title>
+  <link rel="stylesheet" href="widget-menu.css">
+  <link rel="stylesheet" href="notifications.css">
+<link rel="stylesheet" href="widget-theme.css">
+</head>
+<body>
+  <main>
+    <header>
+      <div><strong id="heading">通知履歴</strong><span id="summary"></span></div>
+      <button id="close" type="button" aria-label="閉じる">×</button>
+    </header>
+    <ul id="notice-list"></ul>
+    <p id="empty" hidden>通知はまだありません。</p>
+  </main>
+  <script src="notifications-data.js"></script>
+  <script src="widget-theme.js"></script>
+  <script src="notifications.js"></script>
+</body>
+</html>

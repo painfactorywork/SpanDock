@@ -1,0 +1,15 @@
+/src-tauri/target
+**/*.rs.bk
+.DS_Store
+Thumbs.db
+
+/src-tauri/target-*/
+__pycache__/
+*.exe
+*.msi
+*.deb
+*.sig
+*.key
+*.key.pub
+*.log
+.env

@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>SpanDock SNS</title>
+  <link rel="stylesheet" href="widget-menu.css">
+  <link rel="stylesheet" href="sns-panel.css">
+  <link rel="stylesheet" href="sns-brand.css">
+<link rel="stylesheet" href="widget-theme.css">
+</head>
+<body>
+  <main aria-labelledby="sns-heading">
+    <header>
+      <strong id="sns-heading">SNS</strong>
+      <div class="sns-controls">
+        <button id="x-auth" type="button" hidden>＋ アカウントを連携</button>
+        <button id="refresh" type="button">更新</button>
+        <button id="close" type="button" aria-label="閉じる">×</button>
+      </div>
+    </header>
+    <section id="x-pending-authorization" hidden>
+      <p id="x-pending-status" role="status"></p>
+      <button id="x-retry-profile" type="button">アカウント情報を再確認</button>
+      <button id="x-discard-pending" type="button">保留を取り消す</button>
+    </section>
+    <ul id="accounts" aria-label="連携アカウント"></ul>
+    <p id="sns-status" role="status"></p>
+    <form id="x-auth-form" hidden>
+      <p id="sns-auth-help"></p>
+      <div id="x-login-mode" hidden>
+        <label for="x-login-kind">Xの認証方法</label>
+        <select id="x-login-kind">
+          <option value="browser">ブラウザー認証（OAuth 2.0 Client ID）</option>
+          <option value="bearer">アクセストークン（Bearer Token）</option>
+        </select>
+      </div>
+      <code id="x-callback" hidden>http://127.0.0.1:17697/x/callback</code>
+      <button id="x-copy-callback" type="button" hidden>コールバックURLをコピー</button>
+      <div id="ig-login-mode" hidden>
+        <label for="ig-login-kind">トークンの発行元</label>
+        <select id="ig-login-kind">
+          <option value="">自動判定</option>
+          <option value="instagram_login">Instagram Login</option>
+          <option value="facebook_login">Facebook Login</option>
+        </select>
+      </div>
+      <button id="x-console" type="button">認証情報の取得先を開く ↗</button>
+      <p id="sns-link-status" role="status"></p>
+      <div id="sns-identity">
+        <label id="sns-identity-label" for="x-username">アカウント</label>
+        <input id="x-username" type="text" maxlength="200" autocomplete="off" spellcheck="false">
+      </div>
+      <label id="sns-key-label" for="x-token">認証情報</label>
+      <input id="x-token" type="password" required maxlength="4096" autocomplete="off" spellcheck="false">
+      <p id="x-auth-status" role="status"></p>
+      <details id="x-manual-callback" hidden>
+        <summary>ブラウザーから自動で戻れない場合</summary>
+        <p>「許可」の直後、アドレスバーに <code>127.0.0.1:17697/x/callback</code> が表示されたら、そのURL全体をすぐにここへ貼り付けます。</p>
+        <label for="x-return-address">認可後の戻り先URL</label>
+        <input id="x-return-address" type="password" maxlength="8192" autocomplete="off" spellcheck="false">
+        <button id="x-submit-return" type="button">このURLで認可を完了</button>
+      </details>
+      <div class="sns-auth-actions"><button id="x-cancel" type="button">戻る</button><button id="x-connect" type="submit">接続を確認して保存</button></div>
+    </form>
+  </main>
+  <script src="sns-data.js"></script>
+  <script src="widget-theme.js"></script>
+  <script src="sns-panel.js"></script>
+</body>
+</html>

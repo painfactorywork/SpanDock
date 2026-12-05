@@ -1,0 +1,21 @@
+[hidden] {display:none!important}
+header strong {font-size:14px}
+.weather-controls {align-items:center}
+#refresh {padding:4px 8px;border-radius:6px}
+#refresh:hover {background:var(--hover)}
+.forecast-body {flex:1;min-height:0;overflow:auto;padding:0 11px}
+.forecast-body h2 {margin:10px 0 5px;font-size:12px;font-weight:650}
+.weather-current {display:grid;gap:4px;padding:8px 0;color:var(--muted)}
+.weather-current strong {font-size:21px;color:var(--fg)}
+.weather-hours {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(46px,100%),1fr));gap:5px;list-style:none;margin:0;padding:0 0 5px}
+.weather-hours li {display:grid;gap:3px;min-width:0;text-align:center;padding:5px 2px;border-radius:7px;background:var(--hover)}
+.weather-hours small {color:var(--muted)}
+#forecast {border-collapse:collapse;width:100%;table-layout:auto;font-variant-numeric:tabular-nums}
+#forecast td,#forecast th {text-align:left;padding:6px}
+#forecast td:not(:nth-child(2)),#forecast th {white-space:nowrap}
+#forecast th {font-size:10px;color:var(--muted);font-weight:500}
+#forecast td {border-top:1px solid var(--line)}
+#forecast td:nth-child(n+3),#forecast th:nth-child(n+3) {text-align:right}
+.weather-code {margin-right:4px}
+#weather-status {color:var(--muted);margin:10px 2px}
+footer button {padding:0;color:inherit;text-decoration:underline;text-underline-offset:2px}

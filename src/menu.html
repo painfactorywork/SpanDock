@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>SpanDock メニュー</title>
+  <link rel="stylesheet" href="menu.css">
+</head>
+<body>
+  <main role="menu" aria-label="SpanDock">
+    <header><span>SpanDock</span><button id="close-dock-menu" type="button" role="menuitem" aria-label="メニューを閉じる" title="メニューを閉じる">×</button></header>
+    <div class="settings-grid" role="group" aria-label="ドックの設定">
+      <button role="menuitem" data-page="widgets"><span class="icon" aria-hidden="true">▦</span><span><strong>ウィジェット</strong><small>表示と並び順</small></span></button>
+      <button role="menuitem" data-page="appearance"><span class="icon" aria-hidden="true">◐</span><span><strong>外観</strong><small>テーマと時計</small></span></button>
+      <button role="menuitem" data-page="layout"><span class="icon" aria-hidden="true">▱</span><span><strong>サイズと位置</strong><small>高さ・幅・配置</small></span></button>
+      <button role="menuitem" data-page="search"><span class="icon" aria-hidden="true">⌕</span><span><strong>設定を検索</strong><small>名前から設定項目を開く</small></span></button>
+    </div>
+    <div class="insert-actions">
+      <button role="menuitem" data-insert="widget">ここにウィジェットを追加</button>
+      <button role="menuitem" data-insert="app">ここにアプリアイコンを追加</button>
+    </div>
+    <section class="dock-gap">
+      <div><label for="dock-gap">ドック内部の間隔</label><output id="dock-gap-value" for="dock-gap"></output></div>
+      <input id="dock-gap" type="range" min="0" max="28" step="1" disabled>
+    </section>
+    <div class="dock-actions" role="group" aria-label="ドックの操作">
+      <button role="menuitem" id="dock-switch" type="button">ドックを切り替え</button>
+      <button role="menuitem" data-command="reload_docks"><span aria-hidden="true">↻</span>再読み込み</button>
+      <button role="menuitem" class="quit" data-command="quit_app"><span aria-hidden="true">⏻</span>Windowsタスクバーを表示して終了</button>
+    </div>
+    <p id="error" role="alert"></p>
+  </main>
+  <script src="menu.js"></script>
+</body>
+</html>

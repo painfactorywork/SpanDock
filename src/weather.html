@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>SpanDock 天気</title>
+  <link rel="stylesheet" href="widget-menu.css">
+  <link rel="stylesheet" href="weather-panel.css">
+<link rel="stylesheet" href="widget-theme.css">
+</head>
+<body>
+  <main aria-labelledby="weather-heading">
+    <header>
+      <div><strong id="weather-heading">天気</strong><span id="weather-city"></span></div>
+      <div class="weather-controls">
+        <button id="refresh" type="button">更新</button>
+        <button id="close" type="button" aria-label="閉じる">×</button>
+      </div>
+    </header>
+    <div class="forecast-body">
+      <div id="weather-details" hidden>
+      <section aria-label="現在の天気">
+        <div class="weather-current" id="current-weather"></div>
+      </section>
+      <section aria-labelledby="hourly-heading">
+        <h2 id="hourly-heading">時間別予報 · 24時間</h2>
+        <ul class="weather-hours" id="weather-hours" tabindex="0" aria-labelledby="hourly-heading"></ul>
+      </section>
+      <section aria-labelledby="daily-heading">
+      <h2 id="daily-heading">週間予報</h2>
+      <table id="forecast" hidden aria-label="7日間の天気予報">
+        <thead><tr><th scope="col">日付</th><th scope="col">天気</th><th scope="col">最高 / 最低</th><th scope="col">降水率</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      </section>
+      </div>
+      <p id="weather-status" role="status"></p>
+    </div>
+    <footer><button id="source" type="button">予報データ Open-Meteo</button></footer>
+  </main>
+  <script src="weather-data.js"></script>
+  <script src="widget-theme.js"></script>
+  <script src="weather-panel.js"></script>
+</body>
+</html>

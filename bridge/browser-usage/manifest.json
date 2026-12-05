@@ -1,0 +1,46 @@
+{
+  "manifest_version": 3,
+  "name": "DualDock Usage Bridge",
+  "version": "0.2.1",
+  "description": "GeminiとMuseの表示された使用率をDualDockへ渡します",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEApc5JbKVmylv//+KNfXtC0yzJIOo9bei1tpYhXZn9EnbDWb57l5wUD4akX5wn+oalvCbvRMVyv7gGWepoEK+YvfTsrBZncHtxNvnSztuWQJbiYfxJy5xvo4JDF5hxEw+6RBqv+KEARWhMYzU1s718TFOiC+ykNj3hfH4AzMjgEKrK/ddniPOMI002MnL481oPHL7hd573ZvfFOxFdaO36RyFWO3671HrdTTnt1ogr5HlksHbTeYd7sU+nPW6MpplgWoVViAfSJcgsncnQi6F+0XUKSZvGG34CtUbRNnYKGtcu6AILyP9NLeHySqMmn+Tms7rkmvoJaYyIiXNai30MvwIDAQAB",
+  "permissions": [
+    "nativeMessaging"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "DualDock Usage Bridge"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://gemini.google.com/usage*",
+        "https://gemini.google.com/app*"
+      ],
+      "js": [
+        "gemini-reader.js"
+      ]
+    },
+    {
+      "matches": [
+        "https://muse.ai/*",
+        "https://www.muse.ai/*"
+      ],
+      "js": [
+        "muse-reader.js"
+      ]
+    },
+    {
+      "js": [
+        "claude-reader.js"
+      ],
+      "matches": [
+        "https://claude.ai/settings/usage*",
+        "https://claude.ai/new*",
+        "https://claude.ai/chat/*"
+      ]
+    }
+  ]
+}

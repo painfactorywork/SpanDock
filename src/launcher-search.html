@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>SpanDock 検索</title>
+  <link rel="stylesheet" href="widget-menu.css">
+  <style>
+    header { gap: 8px; }
+    .external-actions { display:flex; gap:6px; padding:0 12px 6px; }
+    .external-actions[hidden] { display:none; }
+    .external-actions button { border-radius:6px; background:var(--hover); padding:5px 8px; }
+    .external-actions select {min-width:105px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:inherit;font:inherit;padding:4px}
+    .external-actions button:hover { outline:1px solid var(--line); }
+    input { flex: 1; min-width: 0; font: inherit; color: inherit; background: var(--hover);
+      border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; outline-color: var(--accent); }
+    nav button.selected { background: var(--hover); outline: 1px solid var(--line); outline-offset: -1px; }
+    #pc-status { margin:0 14px; color:var(--muted); font-size:11px; }
+    .file-path { display:block; color:var(--muted); font-size:10px; }
+    nav button::before { display: none; }
+    .result-icon { display: grid; place-items: center; flex: 0 0 20px; height: 20px; color: var(--accent); }
+    .result-icon img { display: block; width: 20px; height: 20px; object-fit: contain; }
+    nav button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  </style>
+  <script defer src="icon-loader.js"></script>
+  <script defer src="widget-theme.js"></script>
+  <script defer src="launcher-search.js"></script>
+<link rel="stylesheet" href="widget-theme.css">
+</head>
+<body>
+  <main>
+    <header>
+      <input id="query" type="search" placeholder="アプリ・ファイル・Webを検索" aria-label="アプリ・ファイル・Webを検索" autocomplete="off">
+      <button id="close" aria-label="閉じる">×</button>
+    </header>
+    <div id="external-actions" class="external-actions" hidden>
+      <button id="search-web" type="button">Google で検索</button>
+      <select id="ai-provider" aria-label="AI検索サービス">
+        <option value="chatgpt">ChatGPT</option>
+        <option value="gemini">Gemini</option>
+        <option value="grok">Grok</option>
+        <option value="perplexity">Perplexity</option>
+      </select>
+      <button id="search-ai" type="button">AI検索</button>
+    </div>
+    <nav id="results" aria-label="検索結果"></nav>
+    <p id="pc-status" role="status"></p>
+    <p id="error" role="status"></p>
+    <footer>↑ ↓ 選択　 Enter 開く　 Esc 閉じる</footer>
+  </main>
+</body>
+</html>

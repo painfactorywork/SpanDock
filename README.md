@@ -39,3 +39,9 @@ sudo apt install ./SpanDock_0.2.98_amd64.deb
 ```
 
 Linux版では、モニターごとの起動中アプリ表示、ホバー拡大、アプリ別の音量ミキサー、Wi-FiのSSID選択、Bluetooth機器が報告する電池残量の表示、設定の書き出しに対応します。作業領域の予約はX11の仮想画面の上下端で利用できます。Linux版は新しいDebianパッケージをダウンロードして更新してください。
+
+## ソースコードとライセンス
+
+このリポジトリには SpanDock のソースコードが含まれています。ビルド方法は [DEVELOPMENT.md](DEVELOPMENT.md)、参加方法は [CONTRIBUTING.md](CONTRIBUTING.md) をご覧ください。
+
+ソースコードは [MIT License](LICENSE) で公開しています。`src/service-icons/` の各サービスのアイコンと `vendor/` 内の第三者コードは対象外です（[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)）。

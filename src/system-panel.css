@@ -1,0 +1,29 @@
+:root {--cpu:#8eafff;--ram:#d1a3ff;--download:#6fdbaf;--upload:#ffb182}
+body.light {--cpu:#2d58ad;--ram:#764baf;--download:#167854;--upload:#ac571e}
+header strong {font-size:15px}
+.monitor-body {flex:1;min-height:0;overflow:auto;padding:0 12px 10px}
+.meters {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.meter,.monitor-chart {border:1px solid var(--line);border-radius:9px;padding:8px 9px}
+.meter span,.meter small {color:var(--muted);display:block;font-size:10px}
+.meter strong {display:block;font-size:19px;margin:3px 0;font-variant-numeric:tabular-nums}
+#network {font-size:12px;line-height:1.3;white-space:pre-line}
+.monitor-charts {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:8px 0 10px}
+.monitor-chart svg {display:block;width:100%;height:64px}
+.chart-legend {display:flex;gap:12px;font-size:10px}
+.monitor-chart .cpu {color:var(--cpu)}
+.monitor-chart .ram {color:var(--ram)}
+.monitor-chart .download {color:var(--download)}
+.monitor-chart .upload {color:var(--upload)}
+.monitor-chart .grid {stroke:var(--line);fill:none}
+.monitor-chart polyline {stroke:currentColor;fill:none;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
+.monitor-process-heading {display:flex;justify-content:space-between;align-items:center;gap:8px;margin:8px 0 1px}
+.monitor-sort button {border:1px solid var(--line);border-radius:6px;padding:3px 8px;color:var(--muted)}
+.monitor-sort button[aria-pressed="true"] {color:var(--accent);background:var(--hover)}
+#processes {border-collapse:collapse;width:100%;table-layout:fixed;font-variant-numeric:tabular-nums}
+#processes th,#processes td {border-bottom:1px solid var(--line);text-align:left;padding:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#processes td:first-child {white-space:normal;overflow-wrap:anywhere}
+#processes th {font-size:10px;color:var(--muted);font-weight:500}
+#processes th:first-child {width:55%}
+#processes td:nth-child(n+2),#processes th:nth-child(n+2) {text-align:right}
+#monitor-status {font-size:11px;color:var(--muted);margin:6px 0 0}
+@media(max-width:410px){.monitor-charts{grid-template-columns:1fr}.meter strong{font-size:14px}}

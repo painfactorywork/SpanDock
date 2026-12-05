@@ -1,0 +1,57 @@
+name: Build SpanDock for Linux
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deb:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Tauri system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
+      - name: Build x86-64 Debian package
+        run: npx --yes @tauri-apps/cli@2.13.0 build --bundles deb -- --locked
+      - name: Validate package metadata
+        run: dpkg-deb --info src-tauri/target/release/bundle/deb/*.deb
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SpanDock-linux-amd64
+          path: src-tauri/target/release/bundle/deb/*.deb
+          if-no-files-found: error
+      - name: Start installed dock in an Ubuntu X11 session
+        shell: bash
+        run: |
+          sudo apt-get install -y xvfb xauth dbus-x11 openbox x11-utils
+          sudo apt-get install -y "$PWD"/src-tauri/target/release/bundle/deb/*.deb
+          export XDG_SESSION_TYPE=x11
+          export XDG_CONFIG_HOME="$(mktemp -d)"
+          xvfb-run -a -s "-screen 0 1280x800x24" dbus-run-session -- bash -e -c '
+            openbox >openbox.log 2>&1 &
+            for i in {1..30}; do
+              if wmctrl -m >/dev/null 2>&1; then break; fi
+              sleep 0.25
+            done
+            /usr/bin/dualdock >spandock.log 2>&1 &
+            app=$!
+            trap "kill $app 2>/dev/null || true" EXIT
+            for i in {1..60}; do
+              if ! kill -0 "$app" 2>/dev/null; then cat spandock.log; exit 1; fi
+              dock=$(wmctrl -l -p | awk -v pid="$app" "\$3 == pid && / SpanDock\$/ {print \$1; exit}")
+              if [ -n "$dock" ] && xprop -id "$dock" _NET_WM_STRUT_PARTIAL | grep -E "CARDINAL.*="; then
+                echo "Installed SpanDock dock started and reserved the X11 work area"
+                exit 0
+              fi
+              sleep 1
+            done
+            wmctrl -l -p
+            if [ -n "$dock" ]; then xprop -id "$dock" _NET_WM_WINDOW_TYPE _NET_WM_STRUT _NET_WM_STRUT_PARTIAL; fi
+            find "$XDG_CONFIG_HOME" -name window-diagnostics.log -exec cat {} +
+            cat spandock.log
+            exit 1
+          '
