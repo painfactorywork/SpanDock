@@ -42,7 +42,19 @@ Ubuntu 24.04 LTS（x86-64、X11）向けの [SpanDock 0.31.0 をダウンロー�
 sudo apt install ./SpanDock_0.31.0_amd64.deb
 ```
 
-Linux版では、モニターごとの起動中アプリ表示、ホバー拡大、アプリ別の音量ミキサー、Wi-FiのSSID選択、Bluetooth機器が報告する電池残量の表示、設定の書き出しに対応します。作業領域の予約はX11の仮想画面の上下端で利用できます。Linux版は新しいDebianパッケージをダウンロードして更新してください。
+Linux版では、モニターごとの起動中アプリ表示、ホバー拡大、アプリ別の音量ミキサー、Wi-FiのSSID選択、Bluetooth機器が報告する電池残量の表示、設定の書き出しに対応します。作業領域の予約はX11の仮想画面の上下端で利用できます。Linux版はご利用の環境向けのパッケージで手動更新してください。
+
+### Debian・Linux Mint・Fedora・Arch Linux 向け検証版
+
+x86_64、glibc 2.39以上、X11セッション向けです。Ubuntu 24.04で起動確認した実行ファイルと各パッケージの中身を照合しました。下記の各環境でのインストールと起動は未確認です。ダウンロードしたフォルダーで、お使いの環境に該当するコマンドを1つだけ実行してください。
+
+| 対象 | ダウンロード | インストール |
+|---|---|---|
+| Debian 13・Linux Mint 22系 | [deb](https://github.com/painfactorywork/SpanDock/releases/download/v0.31.0/span-dock_0.31.0-1_amd64.deb) | `sudo apt install ./span-dock_0.31.0-1_amd64.deb` |
+| Fedora | [RPM](https://github.com/painfactorywork/SpanDock/releases/download/v0.31.0/span-dock-0.31.0-1.x86_64.rpm) | `sudo dnf install ./span-dock-0.31.0-1.x86_64.rpm` |
+| Arch Linux | [pkg.tar.zst](https://github.com/painfactorywork/SpanDock/releases/download/v0.31.0/spandock-bin-0.31.0-1-x86_64.pkg.tar.zst) | `sudo pacman -U ./spandock-bin-0.31.0-1-x86_64.pkg.tar.zst` |
+
+インストール後はアプリ一覧の「SpanDock」から起動します。各ファイルの `.sig` はSpanDockの更新用署名です。RPMやpacmanのGPG署名には使えません。
 
 ## ソースコードとライセンス
 
