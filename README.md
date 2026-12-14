@@ -1,13 +1,13 @@
 # SpanDock
 
-SpanDock は、Windows のマルチモニターに対応したドックです。メイン画面とサブ画面でアプリを起動し、時計やサウンドなどのウィジェットを使えます。
+SpanDock は、Windows と Linux（X11）のマルチモニターに対応したドックです。メイン画面とサブ画面でアプリを起動し、時計やサウンドなどのウィジェットを使えます。
 
 ## インストール（Windows x64）
 
-1. [SpanDock 0.2.99 for Windows x64 をダウンロード](https://github.com/painfactorywork/SpanDock/releases/download/v0.2.99/SpanDock_0.2.99_x64-setup.exe)します。
+1. [SpanDock 0.30.4 for Windows x64 をダウンロード](https://github.com/painfactorywork/SpanDock/releases/download/v0.30.4/SpanDock_0.30.4_x64-setup.exe)します。
 2. インストーラーを起動し、画面の案内に従います。インストール完了後に SpanDock を起動します。
 
-各バージョンは [リリース一覧](https://github.com/painfactorywork/SpanDock/releases)に掲載しています。Windows 0.2.99に更新する場合は、上のインストーラーを実行してください。
+各バージョンは [リリース一覧](https://github.com/painfactorywork/SpanDock/releases)に掲載しています。Windows 0.30.4に更新する場合は、上のインストーラーを実行してください。
 
 ## 主な操作
 
@@ -20,7 +20,9 @@ SpanDock は、Windows のマルチモニターに対応したドックです。
 
 ## 更新
 
-0.2.99では表示言語の切り替えやスタックの追加を改善しました。詳細は [0.2.99のリリースノート](https://github.com/painfactorywork/SpanDock/releases/tag/v0.2.99) をご覧ください。
+0.30.4ではWindowsのドック本体に固定版WebView2を同梱しました。WindowsとLinuxでアイコンのサイズを16〜160pxに調整でき、スタックからウィジェットを非表示にできます。詳細は [0.30.4のリリースノート](https://github.com/painfactorywork/SpanDock/releases/tag/v0.30.4) をご覧ください。
+
+**0.30.4から更新署名鍵が変わりました。以前のバージョンからは上記のインストーラーで手動更新してください。** Windows版とLinux版の配布パッケージには検証用の署名（`.sig`）と公開鍵（`SpanDock-updater.key.pub`）を添付しています。Windowsの発行元を示すAuthenticode署名は付いていません。
 
 1. **設定 → 一般 → SpanDock の更新**を開き、「更新を確認」を押します。
 2. 新しい版が見つかったら、「更新して再起動」を押します。
@@ -30,12 +32,12 @@ SpanDock は公式の GitHub Releases から更新を取得し、インストー
 
 ## Linux 版
 
-Ubuntu 24.04 LTS（x86-64、X11）向けの [SpanDock 0.2.99 をダウンロード](https://github.com/painfactorywork/SpanDock/releases/download/v0.2.99/SpanDock_0.2.99_amd64.deb)できます。
+Ubuntu 24.04 LTS（x86-64、X11）向けの [SpanDock 0.30.4 をダウンロード](https://github.com/painfactorywork/SpanDock/releases/download/v0.30.4/SpanDock_0.30.4_amd64.deb)できます。
 
 ダウンロード先で次を実行し、アプリ一覧から **SpanDock** を起動します。
 
 ```sh
-sudo apt install ./SpanDock_0.2.99_amd64.deb
+sudo apt install ./SpanDock_0.30.4_amd64.deb
 ```
 
 Linux版では、モニターごとの起動中アプリ表示、ホバー拡大、アプリ別の音量ミキサー、Wi-FiのSSID選択、Bluetooth機器が報告する電池残量の表示、設定の書き出しに対応します。作業領域の予約はX11の仮想画面の上下端で利用できます。Linux版は新しいDebianパッケージをダウンロードして更新してください。
