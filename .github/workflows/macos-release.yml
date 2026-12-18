@@ -7,7 +7,7 @@ permissions:
   contents: read
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 65
     steps:
       - uses: actions/checkout@v4
@@ -17,6 +17,13 @@ jobs:
       - run: node --test tests/*.test.cjs
       - run: rustup target add x86_64-apple-darwin
       - run: bash macos/build.sh
+      - name: Check Intel process startup in diagnostic mode
+        run: |
+          src-tauri/target/x86_64-apple-darwin/release/dualdock --safe-mode >"$RUNNER_TEMP/start.log" 2>&1 &
+          pid=$!
+          sleep 10
+          kill -0 "$pid" || { tail -60 "$RUNNER_TEMP/start.log"; exit 1; }
+          kill "$pid"
       - uses: actions/upload-artifact@v4
         with:
           name: macOS-Intel
@@ -38,4 +45,5 @@ jobs:
         run: |
           cd dist
           sha256sum -c SHA256SUMS.txt
+          if gh release view v0.31.2-mac.1 --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then exit 0; fi
           gh release create v0.31.2-mac.1 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false --title 'SpanDock 0.31.2 Mac Preview 1 (Intel)' --notes-file NOTES.md *.dmg *.zip SHA256SUMS.txt
