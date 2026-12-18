@@ -99,7 +99,9 @@ async function refresh() {
       controls.get(id).update(name,volume,muted);
     }
     noStreams.hidden = snapshot.streams.length > 0;
-    noStreams.textContent = snapshot.volume == null ? "出力機器が見つかりません" : "再生アプリがありません";
+    noStreams.textContent = window.__DD_MACOS
+      ? (snapshot.volume == null ? "この出力機器では音量を調整できません" : "Macの出力音量を調整します")
+      : (snapshot.volume == null ? "出力機器が見つかりません" : "再生アプリがありません");
   } catch (error) {
     if (opened === generation) status.textContent = String(error);
   } finally {

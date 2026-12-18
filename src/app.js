@@ -1,6 +1,8 @@
 "use strict";
 (async function startDock() {
 
+const visualRect=window.dockVisualRect ?? (element=>element.getBoundingClientRect());
+
 // Tauri v2 global bridge (enabled via withGlobalTauri in tauri.conf.json).
 const TAURI = window.__TAURI__ || {};
 const invoke = TAURI.core ? (name,args)=>{
@@ -21,16 +23,17 @@ if(TAURI.core){
   };
 }
 function openAIUsage(element) {
-  const box=element.getBoundingClientRect();
+  const box=visualRect(element);
   return invoke("open_ai_usage",{x:box.left+box.width/2,y:box.top+box.height/2});
 }
-const secondaryWidgets = window.__DD_SAFE_MODE ? ["w-apps", "w-clock"] : ["w-apps", "w-clock", "w-tray"];
+const secondaryWidgets = (window.__DD_SAFE_MODE || window.__DD_MACOS) ? ["w-apps", "w-clock"] : ["w-apps", "w-clock", "w-tray"];
 const secondaryDisplay = window.__DD_SECONDARY === true || new URLSearchParams(location.search).get("secondary") === "1";
 const secondaryMonitor = secondaryDisplay || window.__DD_SECONDARY_MONITOR === true;
 const hasSecondaryDock = window.__DD_HAS_SECONDARY_DOCK !== false;
 const isSecondaryPlacement = placement => placement === "secondary" || placement === "secondary-left";
-const localLauncherOnly = settings => !activeDockLayout && secondaryDisplay && !isSecondaryPlacement(settings.widget_display?.["w-apps"]);
+const localLauncherOnly = settings => !window.__DD_MACOS && !activeDockLayout && secondaryDisplay && !isSecondaryPlacement(settings.widget_display?.["w-apps"]);
 document.body.classList.toggle("secondary-display", secondaryDisplay);
+document.body.classList.toggle("macos-dock", Boolean(window.__DD_MACOS));
 const loadIcon = window.createIconLoader(invoke, {maxEntries:secondaryDisplay?64:128});
 
 const initialSettings = window.__DD_INITIAL_SETTINGS ?? (await invoke("get_settings").catch(() => ({})) || {});
@@ -306,7 +309,8 @@ function drawDockFlow(){
       leftShift=split?Math.min(before+gap,dockFlowX):0;
       rightShift=before;
     }else{
-      leftShift=-after;
+      // Keep the leading widget inside the left lane at scroll origin.
+      leftShift=atStart?0:-after;
       rightShift=-after-gap;
     }
   }
@@ -339,17 +343,33 @@ function ordered(items,order,identify){
   return items.sort((a,b)=>rank(a)-rank(b));
 }
 function widgetEnabled(id) { const element=document.getElementById(id);return !!element&&!element.hidden&&!element.inert; }
-function scheduleWidget(id, task, period, enabled = () => widgetEnabled(id)) {
-  jobs.push({id,task,period,enabled,last:Date.now(),running:false});
+function scheduleWidget(id, task, period, enabled) {
+  jobs.push({id,task,period,enabled,last:Date.now()});
 }
-setInterval(() => {
-  const now = Date.now();
-  for (const job of jobs) {
-    if (!job.enabled() || job.running || now - job.last < job.period) continue;
-    job.last = now; job.running = true;
-    Promise.resolve().then(job.task).catch(() => {}).finally(() => job.running = false);
+// A single native snapshot can serve several tiles. Only notification jobs
+// with an explicit predicate may run while the dock itself is hidden.
+const runningWidgets=new Set();
+function pollWidgets() {
+  const now=Date.now(), due=new Set();
+  for(const job of jobs) {
+    if(now-job.last<job.period || runningWidgets.has(job.task))continue;
+    if(job.enabled) {
+      if(!job.enabled())continue;
+    } else {
+      if(document.hidden)continue;
+      const tile=document.getElementById(job.id);
+      if(!tile || tile.closest('[hidden],[inert]'))continue;
+    }
+    job.last=now;
+    due.add(job.task);
   }
-}, 1000);
+  for(const task of due) {
+    runningWidgets.add(task);
+    Promise.resolve().then(task).catch(()=>{}).finally(()=>runningWidgets.delete(task));
+  }
+}
+setInterval(pollWidgets,1000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)pollWidgets();});
 // Same application identifier retains all existing DualDock local storage.
 // Import missing values once; never overwrite an existing or intentionally empty value.
 if (!window.__DD_SAFE_MODE && !secondaryMonitor && TAURI.core && !localStorage.getItem("dd.lumabar-import-v1")) {
@@ -374,7 +394,7 @@ function openDockMenu(anchor={},target=dockMenuButton){
   invoke("open_menu",anchor).catch(error=>alert("メニューを開けませんでした: "+error));
 }
 dockMenuButton.addEventListener("click",()=>{
-  const box=dockMenuButton.getBoundingClientRect();
+  const box=visualRect(dockMenuButton);
   openDockMenu({x:box.left+box.width/2,y:box.top+box.height/2});
 });
 window.addEventListener("contextmenu", (e) => {
@@ -452,7 +472,7 @@ function extensionPlan(widgets, settings, hidden) {
   const items = widgets.filter(widget => activeDockLayout ? widget.hasAttribute("data-stack-instance")||activeDockLayout.visible.includes(widget.id) : widgetIsEnabled(widget, settings, hidden)).map(widget => ({
     id: widget.id,
     width: gap + (widget.id === "w-apps"
-      ? Math.max(100, (getPinnedApps().length + (settings.show_running_apps === false ? 1 : 3)) * ((settings.icon_size ?? 40) + gap))
+      ? Math.max(100, (getLauncherPins().length + (settings.show_running_apps === false ? 1 : 3)) * ((settings.icon_size ?? 40) + gap))
       : (widthById[widget.id] || 174)),
   }));
   const widthPct = Math.max(20, Math.min(100, settings.width_pct ?? 100)) / 100;
@@ -474,7 +494,9 @@ function drawExtension() {
   const {origin, viewport, entries} = extensionLayout;
   const offset = clampExtension(window.DDDockDisplay.scrollAt(extensionMove, Date.now(), extensionReducedMotion.matches));
   const left = origin + offset;
-  extensionRail.style.transform = `translate3d(${-left}px,0,0)`;
+  extensionRail.style.transform = window.__DD_MACOS
+    ? `translateX(${-left}px)`
+    : `translate3d(${-left}px,0,0)`;
   for (const {widget,x,width} of entries) {
     const outside = x + width <= left || x >= left + viewport;
     const stacked=visualStack?.widgets.find(entry=>entry.tile===widget);
@@ -745,7 +767,7 @@ async function changeCity() {
 }
 
 function openWeather(event){
-  const box=event.currentTarget.getBoundingClientRect();
+  const box=visualRect(event.currentTarget);
   invoke("open_weather_panel",{x:box.left+box.width/2,y:box.top+box.height/2})
     .catch(error=>alert("天気を開けませんでした: "+error));
 }
@@ -781,7 +803,7 @@ async function updateSystem() {
   }
 }
 function openSystemMonitor(event){
-  const box=event.currentTarget.getBoundingClientRect();
+  const box=visualRect(event.currentTarget);
   invoke("open_system_panel",{x:box.left+box.width/2,y:box.top+box.height/2})
     .catch(error=>alert("システムモニターを開けませんでした: "+error));
 }
@@ -852,7 +874,7 @@ function refreshSns(platform="all"){
 }
 
 function openSnsPanel(element,platform,authorize=false){
-  const box=element.getBoundingClientRect();
+  const box=visualRect(element);
   return invoke("open_sns_panel",{x:box.left+box.width/2,y:box.top+box.height/2,platform,authorize});
 }
 function xApiRestricted(row){
@@ -1444,7 +1466,7 @@ async function renderGithub() {
   }
 }
 document.getElementById("w-github").addEventListener("click", event => {
-  const bounds=event.currentTarget.getBoundingClientRect();
+  const bounds=visualRect(event.currentTarget);
   invoke("open_tool_widget",{x:bounds.left+bounds.width/2,y:bounds.top+bounds.height/2,tool:"github-panel"})
     .catch(error=>alert(String(error)));
 });
@@ -1473,7 +1495,7 @@ async function renderCal() {
 }
 function configureCalendar(){return showCalendar(document.getElementById("w-cal"),true);}
 function showCalendar(tile,edit=false){
-  const box=tile.getBoundingClientRect();
+  const box=visualRect(tile);
   return invoke("open_calendar",{x:box.left+box.width/2,y:box.top+box.height/2,edit})
     .catch(error=>alert("カレンダーを開けませんでした: "+error));
 }
@@ -1481,7 +1503,7 @@ function openCalendar(event){showCalendar(event.currentTarget);}
 document.getElementById("w-cal").addEventListener("click",openCalendar);
 function showClockPopup(tile, style){
   if(style==="segment"||style==="analog"||style==="flip"||style==="digital"){
-    const box=tile.getBoundingClientRect();
+    const box=visualRect(tile);
     return invoke("open_clock_popup",{x:box.left+box.width/2,y:box.top+box.height/2,style})
       .catch(error=>alert("時計を開けませんでした: "+error));
   }
@@ -1511,7 +1533,7 @@ document.getElementById("w-settings").addEventListener("click", () => {
 // App launcher
 // ---------------------------------------------------------------------------
 const START_APP_PATH = "dualdock:start";
-const DEFAULT_APPS = window.__DD_LINUX ? [
+const DEFAULT_APPS = (window.__DD_LINUX || window.__DD_MACOS) ? [
   { name: "スタート", path: START_APP_PATH },
   { name: "ファイル", path: "." },
   { name: "ブラウザー", path: "https://www.google.com/" },
@@ -1533,11 +1555,53 @@ let appPreviewEpoch = 0;
 let currentPreviewPath = null;
 const appAdd = document.getElementById("app-add");
 let refreshingRunningApps=false, refreshRunningAppsPending=false;
+let macRunningPaths = new Set();
+let macDockApps = null;
+let macDockAppsSignature;
+
+async function refreshMacDockApps() {
+  if(window.__DD_SAFE_MODE || window.__DD_TEST_APP)return;
+  const apps=await invoke("list_dock_apps").catch(()=>null);
+  if(!Array.isArray(apps))return;
+  const signature=JSON.stringify(apps);
+  if(signature===macDockAppsSignature)return;
+  macDockApps=apps;
+  macDockAppsSignature=signature;
+  if(extendedDock)applySettings(latestSettings);
+  renderApps();
+}
+const isAppRunning = path => window.__DD_MACOS
+  ? macRunningPaths.has(path)
+  : Boolean(runningWindowsByPath.get(path)?.length);
+
+async function refreshMacRunningApps() {
+  const apps = await invoke("list_running_apps");
+  if (!Array.isArray(apps)) return;
+  const paths = new Set(apps.map(app => app.path));
+  const pinned = new Set(getLauncherPins().map(app => app.path));
+  const extras = apps.filter(app => !pinned.has(app.path)).map(app => ({...app, transient:true}));
+  const changed = JSON.stringify(extras) !== JSON.stringify(extraRunningApps);
+  macRunningPaths = paths;
+  extraRunningApps = extras;
+  if (changed && latestSettings.show_running_apps !== false) renderApps();
+  renderRunningMarks();
+}
+
+function renderRunningMarks() {
+  document.querySelectorAll("#apps .app[data-path], .dock-center > .app[data-path]").forEach(button=>{
+    button.classList.toggle("running",isAppRunning(button.dataset.path)&&latestSettings.running_indicator!==false);
+  });
+}
 async function refreshRunningApps() {
-  if (!widgetEnabled("w-apps") || (!secondaryDisplay && latestSettings.show_running_apps === false && latestSettings.running_indicator === false && latestSettings.window_previews === false)) return;
+  if (!widgetEnabled("w-apps") || (!window.__DD_MACOS && !secondaryDisplay && latestSettings.show_running_apps === false && latestSettings.running_indicator === false && latestSettings.window_previews === false)) return;
   if(refreshingRunningApps){refreshRunningAppsPending=true;return;}
   refreshingRunningApps=true;
   try {
+    if (window.__DD_MACOS) {
+      await refreshMacDockApps();
+      if(latestSettings.show_running_apps !== false || latestSettings.running_indicator !== false)await refreshMacRunningApps();
+      return;
+    }
     const groups=await invoke("list_app_windows",{paths:[...new Set(getPinnedApps().map(app=>app.path))],currentMonitorOnly:secondaryDisplay});
     if (!Array.isArray(groups)) return;
     // Z-order changes can reorder the same windows without changing any icon source.
@@ -1550,10 +1614,7 @@ async function refreshRunningApps() {
     const iconSourcesChanged = windowSignature !== lastWindowSignature;
     lastWindowSignature = windowSignature;
     if(iconSourcesChanged||(changed&&(secondaryDisplay||latestSettings.show_running_apps!==false)))renderApps();
-    document.querySelectorAll("#apps .app[data-path], .dock-center > .app[data-path]").forEach(button=>{
-      const running=(runningWindowsByPath.get(button.dataset.path)||[]).length>0;
-      button.classList.toggle("running",running&&latestSettings.running_indicator!==false);
-    });
+    renderRunningMarks();
     const hovered=document.querySelector("#apps .app[data-path]:hover");
     if(hovered&&!currentPreviewPath)startAppPreview(hovered,hovered.dataset.path);
   }catch(_){}
@@ -1573,12 +1634,47 @@ function startAppPreview(button,path) {
       if(token!==appPreviewEpoch||latestSettings.window_previews===false)return;
       if(!windows.length){currentPreviewPath=null;return;}
       if(!button.isConnected){currentPreviewPath=null;return;}
-      const {left,top,right,bottom}=button.getBoundingClientRect();
+      const {left,top,right,bottom}=visualRect(button);
       invoke("show_app_previews",{ids:windows.map(window=>window.id),anchor:{left,top,right,bottom}})
         .then(()=>{if(token!==appPreviewEpoch)invoke("hide_app_previews").catch(()=>{});}).catch(()=>{});
     },Math.max(200,Math.min(1500,latestSettings.preview_delay||450)));
 }
+let previewBoot=0
+const previewEnabled=()=>latestSettings.window_previews!==false
+async function previewMac(path='',epoch=appPreviewEpoch){
+ const request=()=>invoke('mac_panel',{provider:'all',action:path?'preview':'hide',target:path})
+ try{await request()}catch{
+ if(!path)return
+ if(Date.now()-previewBoot>12000){
+ previewBoot=Date.now()
+ try{await TAURI.core.invoke('open_mini_browser',{address:'https://open.spotify.com/#sd-preview',x:0,y:0})}catch{return}
+ }
+ for(let i=0;i<25;i++){
+ await new Promise(r=>setTimeout(r,400))
+ if(epoch!==appPreviewEpoch||!previewEnabled())return
+ try{await request();return}catch{}
+ }
+ }
+}
+
+function bindMacPreview(button,path){
+ const enter=()=>{
+ if(currentPreviewPath===path||!previewEnabled()||!isAppRunning(path))return
+ clearTimeout(appPreviewTimer)
+ const epoch=++appPreviewEpoch
+ currentPreviewPath=path
+ appPreviewTimer=setTimeout(()=>{
+ if(epoch===appPreviewEpoch&&button.isConnected&&previewEnabled())previewMac(path,epoch)
+ },Math.max(200,Math.min(1500,latestSettings.preview_delay||450)))
+ }
+ const leave=()=>{if(currentPreviewPath!==path)return;appPreviewEpoch++;currentPreviewPath=null;clearTimeout(appPreviewTimer);previewMac()}
+ button.addEventListener('mouseenter',enter)
+ button.addEventListener('mouseleave',leave)
+ button.addEventListener('click',leave)
+}
+
 function bindAppPreview(button,path) {
+  if(window.__DD_MACOS)return bindMacPreview(button,path);
   button.addEventListener("mouseenter",()=>startAppPreview(button,path));
   button.addEventListener("mousemove",()=>startAppPreview(button,path));
   button.addEventListener("mouseleave",()=>{currentPreviewPath=null;appPreviewEpoch++;clearTimeout(appPreviewTimer);appPreviewTimer=setTimeout(()=>invoke("hide_app_previews").catch(()=>{}),180);});
@@ -1593,14 +1689,28 @@ function getPinnedApps() {
   } catch (_) {}
   return DEFAULT_APPS.slice();
 }
-function getApps(){
+function getLauncherPins() {
   const pinned=getPinnedApps();
+  if(!macDockApps || window.__DD_TEST_APP)return pinned;
+  const start=pinned.filter(app=>app.path===START_APP_PATH);
+  const custom=pinned.filter(app=>(app.path==="." || app.path.startsWith("/") || /^https?:\/\//i.test(app.path)) &&
+    !macDockApps.some(native=>native.path===app.path) &&
+    !DEFAULT_APPS.some(fallback=>fallback.path===app.path && fallback.name===app.name));
+  return [...start,...macDockApps,...custom];
+}
+function getApps(){
+  const pinned=getLauncherPins();
   const visible=localLauncherOnly(latestSettings)&&!window.__DD_TEST_APP
     ?pinned.filter(app=>app.path===START_APP_PATH||runningWindowsByPath.get(app.path)?.length)
     :pinned;
-  const showRunning=secondaryDisplay&&!activeDockLayout?!window.__DD_TEST_APP:latestSettings.show_running_apps!==false;
+  const showRunning=secondaryDisplay&&!activeDockLayout&&!window.__DD_MACOS?!window.__DD_TEST_APP:latestSettings.show_running_apps!==false;
   const apps=showRunning?[...visible,...extraRunningApps.filter(app=>!visible.some(pin=>pin.path===app.path))]:visible;
-  return ordered(apps,readOrder(appOrderKey),app=>app.path);
+  const order=readOrder(appOrderKey);
+  if(macDockApps && !window.__DD_TEST_APP){
+    const nativePaths=new Set([START_APP_PATH,...macDockApps.map(app=>app.path)]);
+    return ordered(apps,[...nativePaths,...order.filter(path=>!nativePaths.has(path))],app=>app.path);
+  }
+  return ordered(apps,order,app=>app.path);
 }
 
 function saveApps(apps) {
@@ -1694,12 +1804,36 @@ function renderApps() {
     const btn = document.createElement("button");
     btn.className = "app";
     btn.dataset.path = app.path;
+    btn.classList.toggle("running",isAppRunning(app.path)&&latestSettings.running_indicator!==false);
     const name = app.name?.trim() || app.path.split(/[\\/]/).pop() || "アプリ";
     btn.title = name;
     btn.setAttribute("aria-label",name);
     if(app.path===START_APP_PATH){
-      const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");svg.setAttribute("viewBox","0 0 24 24");svg.setAttribute("class","start-logo");svg.setAttribute("aria-hidden","true");
-      for(const [x,y]of [[1,1],[13,1],[1,13],[13,13]]){const square=document.createElementNS("http://www.w3.org/2000/svg","rect");square.setAttribute("x",x);square.setAttribute("y",y);square.setAttribute("width",10);square.setAttribute("height",10);svg.append(square);}btn.append(svg);btn._iconLoaded=true;
+      if(window.__DD_MACOS){
+        const logo=document.createElementNS("http://www.w3.org/2000/svg","svg");
+        logo.setAttribute("viewBox","0 0 24 24");
+        logo.setAttribute("class","start-logo-macos");
+        logo.setAttribute("aria-hidden","true");
+        const silhouette=document.createElementNS(logo.namespaceURI,"path");
+        silhouette.setAttribute("d","M12.2 6.1c-.1-2.2 1.6-4 3.8-4.3.2 2.1-1.5 4.4-3.8 4.3z M12 7.7c1.3 0 2.4-1.1 4.2-1.1 1.7 0 3.1.8 4 2.1-3.3 1.9-3 6.1.7 7.5-.5 1.4-1.3 2.9-2.3 4.1-.9 1.1-1.6 1.9-2.8 1.9-1.3 0-2.1-.9-3.7-.9-1.7 0-2.5.9-3.8.9-1.2 0-2.1-1.1-3-2.2-2.1-2.6-3.5-6.8-1.6-10.3.9-1.8 2.6-3 4.6-3 1.6 0 2.7 1 3.7 1z");
+        logo.append(silhouette);
+        btn.append(logo);
+      }else{
+        const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
+        svg.setAttribute("viewBox","0 0 24 24");
+        svg.setAttribute("class","start-logo");
+        svg.setAttribute("aria-hidden","true");
+        for(const [x,y]of [[1,1],[13,1],[1,13],[13,13]]){
+          const square=document.createElementNS(svg.namespaceURI,"rect");
+          square.setAttribute("x",x);
+          square.setAttribute("y",y);
+          square.setAttribute("width",10);
+          square.setAttribute("height",10);
+          svg.append(square);
+        }
+        btn.append(svg);
+      }
+      btn._iconLoaded=true;
     }else{
       const placeholder = document.createElement("span");
       placeholder.className = "launcher-placeholder";
@@ -1711,8 +1845,17 @@ function renderApps() {
     if(launcherReady&&widgetEnabled("w-apps"))queueMicrotask(() => updateLauncherIcon(btn));
 
     btn.addEventListener("click", () => {
-      if(app.path===START_APP_PATH&&(secondaryMonitor||window.__DD_LINUX)){
-        openSearch(btn).catch(error=>alert(String(error)));
+      if(app.path===START_APP_PATH){
+        if(window.__DD_LINUX||window.__DD_MACOS){
+          openSearch(btn).catch(error=>alert(String(error)));
+        }else if(secondaryMonitor){
+          const box=btn.getBoundingClientRect();
+          const apps=getPinnedApps().filter(app=>app.path!==START_APP_PATH);
+          invoke("open_secondary_start",{x:box.left+box.width/2,y:box.top+box.height/2,apps})
+            .catch(error=>alert(String(error)));
+        }else{
+          invoke("launch_app",{path:START_APP_PATH}).catch(error=>alert(String(error)));
+        }
         return;
       }
       const windows=runningWindowsByPath.get(app.path)||[];
@@ -1844,7 +1987,7 @@ function acceptTraySnapshot(icons){
   },{passive:false});
 }
 function openTrayPopup(){
-  const box=trayToggle.getBoundingClientRect();
+  const box=visualRect(trayToggle);
   return invoke("toggle_tray_popup",{x:box.left+box.width/2,y:box.top+box.height/2,includeVisible:secondaryMonitor});
 }
 trayToggle.addEventListener("click",()=>{
@@ -1867,7 +2010,7 @@ document.body.append(dropMarker);
 function showDropMarker(target, before) {
   dropMarker.hidden=!target;
   if(!target)return;
-  const rect=target.getBoundingClientRect();
+  const rect=visualRect(target);
   const bounds=dropDock.getBoundingClientRect();
   const x=Math.min(bounds.right-3,Math.max(bounds.left+3,before?rect.left:rect.right));
   dropMarker.style.left=x+"px";
@@ -1986,7 +2129,7 @@ async function transferDockWidget(id){
   }
 }
 function beforeTarget(target,x) {
-  const rect=target.getBoundingClientRect();
+  const rect=visualRect(target);
   return x<rect.left+rect.width/2;
 }
 function centerPinElement(target){
@@ -2008,6 +2151,8 @@ function dragDestination({widget,element,center},target) {
   if(element.matches(".app[data-path]")&&target.closest("#apps")){
     moving=element;
     anchor=target.closest(".app[data-path]")||[...document.querySelectorAll("#apps .app[data-path]")].at(-1);
+    if(macDockApps && [moving,anchor].some(button=>button?.dataset.path===START_APP_PATH ||
+      macDockApps.some(app=>app.path===button?.dataset.path)))return null;
   }else if(element.matches("#w-quick button[data-ms]")&&target.closest("#w-quick")){
     moving=element;
     anchor=target.closest("button[data-ms]");
@@ -2188,7 +2333,7 @@ resizeDock.addEventListener("pointerup",event=>finishDockResize(event,true));
 resizeDock.addEventListener("lostpointercapture",event=>finishDockResize(event,false));
 
 function openSearch(tile=document.getElementById("dock"),query="",preview=false){
-  const box=tile.getBoundingClientRect();
+  const box=visualRect(tile);
   const apps=new Map([...getPinnedApps(),...getApps()].map(app=>[app.path,app]));
   apps.delete(START_APP_PATH);
   return invoke("open_launcher_search",{x:box.left+box.width/2,y:box.top+box.height/2,apps:[...apps.values()],query,preview});
@@ -2201,7 +2346,7 @@ const systemWidgets=window.installSystemWidgets({invoke,widgetEnabled,scheduleWi
 async function openMiniBrowser(tile,address,nas=false){
   if(!address)address=(await window.ddPrompt("ミニブラウザーで開くURL（http:// または https://）","https://"))?.trim();
   if(!address||address==="https://")return;
-  const box=tile.getBoundingClientRect();
+  const box=visualRect(tile);
   return invoke("open_mini_browser",{address,x:box.left+box.width/2,y:box.top+box.height/2,nas});
 }
 TAURI.event.listen("recycle-mini-browser",()=>openMiniBrowser(document.getElementById("x-recycle-bin")).catch(error=>alert(String(error))));
@@ -2251,7 +2396,7 @@ async function createDockLayout(){
 }
 function showDockLayouts(){
   if(extendedDock){alert("画面をまたいで連結している場合は、個別ドックへ切り替えてから利用できます。");return;}
-  const box=dockLayoutButton.getBoundingClientRect();
+  const box=visualRect(dockLayoutButton);
   const mark=id=>dockLayouts.active===id?"✓ ":"";
   return widgetMenus.show([
     [mark(null)+"標準ドック",()=>selectDockLayout(null)],
@@ -2266,15 +2411,29 @@ dockLayoutButton.addEventListener("click",()=>{
 TAURI.event.listen("dock-layout-menu-requested",()=>showDockLayouts()?.catch(error=>alert(String(error))));
 dockMenuButton.addEventListener("contextmenu",event=>{
   event.preventDefault();event.stopPropagation();
-  widgetMenus.show([["ドックメニューを開く",()=>dockMenuButton.click()],["ドックを切り替え",showDockLayouts],centerPinItem("dock-menu-button")])
+  widgetMenus.show([
+    ["ドックメニューを開く",()=>dockMenuButton.click()],
+    ["ドックを切り替え",showDockLayouts],
+    centerPinItem("dock-menu-button"),
+    ["SpanDock を終了",()=>invoke("quit_app")],
+  ])
     .catch(error=>alert(String(error)));
 });
 for(const button of document.querySelectorAll("#w-quick button[data-ms]")){
   const show=event=>{
     event.preventDefault();event.stopPropagation();
-    const box=button.getBoundingClientRect();
+    const box=visualRect(button);
     const anchor={x:box.left+box.width/2,y:box.top+box.height/2};
-    if(button.dataset.ms==="sound"&&event.type==="click"){
+    const pane = button.dataset.ms;
+    if(window.__DD_MACOS && pane==="display"){
+      const open = () => invoke("open_system_settings",{panel:pane});
+      const action = event.type==="contextmenu"
+        ? widgetMenus.show([["Macのシステム設定を開く",open],centerPinItem("w-quick",centerControlKey(button))],anchor)
+        : open();
+      action.catch(error=>alert(String(error)));
+      return;
+    }
+    if(pane==="sound"&&event.type==="click"){
       openVolumePopup(button);
       return;
     }
@@ -2284,24 +2443,32 @@ for(const button of document.querySelectorAll("#w-quick button[data-ms]")){
       action.catch(error=>alert("ウィンドウ一覧を開けませんでした: "+error));
       return;
     }
-    systemWidgets.quickMenu(button.dataset.ms).then(items=>{
+    const details=window.__DD_MACOS&&(pane==="network-wifi"||pane==="bluetooth")
+      ? async()=>showLinuxQuickMenu(await systemWidgets.quickMenu(pane),anchor)
+      : undefined;
+    systemWidgets.quickMenu(pane,details).then(items=>{
       if(event.type==="contextmenu")items.push(["ミニブラウザーでURLを開く…",()=>openMiniBrowser(button)],centerPinItem("w-quick",centerControlKey(button)));
-      return window.__DD_LINUX?showLinuxQuickMenu(items,anchor):widgetMenus.show(items,anchor);
+      return (window.__DD_LINUX||window.__DD_MACOS)?showLinuxQuickMenu(items,anchor):widgetMenus.show(items,anchor);
     })
       .catch(error=>alert("クイック設定を開けませんでした: "+error));
   };
+  if(window.__DD_MACOS){
+    const labels={"network-wifi":"Wi-Fi設定","bluetooth":"Bluetooth設定","display":"ディスプレイ設定","sound":"サウンド設定","task-view":"Mission Control"};
+    button.title=labels[button.dataset.ms];
+    button.setAttribute("aria-label",button.title);
+  }
   button.addEventListener("click",show);
   button.addEventListener("contextmenu",show);
 }
 function openVolumePopup(tile){
-  const box=tile.getBoundingClientRect();
+  const box=visualRect(tile);
   return invoke("open_volume_popup",{x:box.left+box.width/2,y:box.top})
     .catch(error=>alert("音量コントロールを開けませんでした: "+error));
 }
 const openTarget=path=>invoke("launch_app",{path});
 const settingsPage=page=>invoke("open_settings",{page,layoutId:activeDockLayout?.id});
 TAURI.event.listen("dock-insert-requested",({payload})=>{
-  const index=["widget","app"].indexOf(payload);
+  const index=["stack","widget","app"].indexOf(payload);
   const action=dockInsertionActions?.[index]?.[1];
   if(action)Promise.resolve().then(action).catch(error=>alert(String(error)));
 });
@@ -2327,7 +2494,7 @@ function centerPinItem(id,control=null){
   return [label,()=>toggleCenterPin(id,control)];
 }
 function openXMini(view){
-  const box=document.getElementById("w-sns").getBoundingClientRect();
+  const box=visualRect(document.getElementById("w-sns"));
   return invoke("open_x_mini",{view,x:box.left+box.width/2,y:box.top+box.height/2});
 }
 function instagramAddress(rows){
@@ -2395,6 +2562,7 @@ const menuActions={
         alert("固定アプリを取得できませんでした: " + error);
       }
     }],["アプリ一覧を更新",async()=>{await refreshRunningApps();refreshMissingIcons();}],["インストール済みアプリ",()=>openTarget("ms-settings:appsfeatures")]];
+    if(window.__DD_MACOS)items.splice(2,1,["標準Dockのアプリを再読み込み",refreshMacDockApps]);
     const button=event.target.closest('.app[data-path]');
     if(button){
       items.length=0;
@@ -2402,8 +2570,10 @@ const menuActions={
       const path=button.dataset.path;
       items.unshift(["アプリを新しく起動",()=>openTarget(path)]);
       const pinned=getPinnedApps().find(app=>app.path===path);
-      if(pinned)items.unshift(["ドックから外す",()=>{saveApps(getPinnedApps().filter(app=>app.path!==path));renderApps();}]);
+      if(macDockApps?.some(app=>app.path===path))items.push(["標準Dockのアプリを再読み込み",refreshMacDockApps]);
+      else if(pinned)items.unshift(["ドックから外す",()=>{saveApps(getPinnedApps().filter(app=>app.path!==path));renderApps();}]);
       else items.unshift(["ドックに固定",()=>{const app=getApps().find(app=>app.path===path);if(app){const copy={...app};delete copy.transient;saveApps([...getPinnedApps(),copy]);renderApps();}}]);
+      if(window.__DD_MACOS&&isAppRunning(path))items.push(["アプリに切り替え",()=>openTarget(path)]);
       if(runningWindowsByPath.get(path)?.length)items.push(["アプリを閉じる",()=>invoke("close_app_windows",{path})]);
       for(const item of runningWindowsByPath.get(path)||[])items.push(["ウィンドウに切り替え: "+(item.title||'アプリ').slice(0,40),()=>invoke("activate_app_window",{id:item.id})]);
     }
@@ -2412,7 +2582,7 @@ const menuActions={
   "w-settings":()=>[["一般設定",()=>settingsPage("general")],["ウィジェット",()=>settingsPage("widgets")],["外観",()=>settingsPage("appearance")],["サイズと位置",()=>settingsPage("layout")]]
 };
 const extrasActions={
-  Language:[["言語とキーボード設定","ms-settings:regionlanguage"]],
+  Language:window.__DD_MACOS?[]:[["言語とキーボード設定","ms-settings:regionlanguage"]],
   Temperature:[["タスクマネージャー","taskmgr.exe"]],
   Storage:[["ストレージ設定","ms-settings:storagesense"],["エクスプローラー","shell:MyComputerFolder"]],
   Notifications:[["通知センターを開く","ms-actioncenter:"],["通知設定","ms-settings:notifications"]],
@@ -2483,7 +2653,7 @@ function reserveStackSlot(tile){
     element.removeAttribute("data-path");
     element.removeAttribute("data-tray-id");
   });
-  marker.classList.remove("dock-hover-active","dock-hover-shifted");
+  marker.classList.remove("dock-hover-active","dock-hover-shifted","dock-hover-layout");
   marker.classList.add("stack-placeholder");
   marker.classList.toggle("stack-placeholder-offscreen",tile.inert);
   marker.dataset.stackSource=tile.id;
@@ -2504,9 +2674,18 @@ function reserveStackSlot(tile){
   marker.style.height=tile.offsetHeight+"px";
   return marker;
 }
-function addVisualStackEntry(strip,item){
+function addVisualStackEntry(strip,item,key,member){
   const entry=document.createElement("div");
   entry.className="stack-entry";
+  entry.removeStackMember=()=>removeStackMember(key,member);
+  entry.addEventListener("contextmenu",event=>{
+    if(event.defaultPrevented)return;
+    event.preventDefault();
+    event.stopPropagation();
+    const anchor={x:event.clientX,y:event.clientY};
+    widgetMenus.show([["スタックから外す",entry.removeStackMember]],anchor)
+      .catch(error=>alert(String(error)));
+  });
   entry.append(item);
   strip.append(entry);
   stackSizeObserver.observe(item);
@@ -2524,7 +2703,8 @@ function magnifyStackEntry(event){
 }
 function toggleVisualStack(trigger){
   if(visualStack){const same=visualStack.trigger===trigger;closeVisualStack();if(same)return;}
-  const members=readStackMembers(stackMembersKey(trigger.id));
+  const key=stackMembersKey(trigger.id);
+  const members=readStackMembers(key);
   const strip=document.createElement("div");
   strip.className="visual-stack";
   strip.setAttribute("role","region");
@@ -2532,7 +2712,7 @@ function toggleVisualStack(trigger){
   strip.addEventListener("focusin",magnifyStackEntry);
   strip.setAttribute("aria-label",trigger.title+"の内容");
   document.body.append(strip);
-  visualStack={trigger,strip,key:stackMembersKey(trigger.id),anchor:trigger.getBoundingClientRect(),widgets:[]};
+  visualStack={trigger,strip,key,anchor:visualRect(trigger),widgets:[]};
   trigger.setAttribute("aria-expanded","true");
   const heading=document.createElement("strong");
   heading.className="visual-stack-title";
@@ -2545,7 +2725,7 @@ function toggleVisualStack(trigger){
       const marker=reserveStackSlot(tile);
       tile.before(marker);
       visualStack.widgets.push({tile,marker,hidden:tile.hidden,inert:tile.inert});
-      addVisualStackEntry(strip,tile);
+      addVisualStackEntry(strip,tile,key,member);
       tile.hidden=false;
       tile.inert=false;
       refreshWidget(tile.id).catch(console.error);
@@ -2562,7 +2742,7 @@ function toggleVisualStack(trigger){
         placeholder.className="launcher-placeholder";placeholder.textContent=iconFor(app)||String(member.name||member.id).slice(0,1);
         button.append(placeholder);button._iconApp=app;
       }
-      addVisualStackEntry(strip,button);
+      addVisualStackEntry(strip,button,key,member);
       if(!image)updateLauncherIcon(button);
       button.onclick=()=>{const source=original();if(source)source.click();else invoke("launch_app",{path:app.path}).catch(error=>alert(String(error)));};
     }
@@ -2576,7 +2756,7 @@ function toggleVisualStack(trigger){
   const addButton=document.createElement("button");
   addButton.type="button";
   addButton.className="stack-add-widget";
-  addButton.textContent="＋ ウィジェットを追加";
+  addButton.textContent="ウィジェットを編集";
   addButton.addEventListener("click",()=>pickStackWidgets(trigger).catch(error=>alert(String(error))));
   strip.append(addButton);
   positionVisualStack();
@@ -2614,7 +2794,8 @@ function positionVisualStack(){
   const upper=document.body.classList.contains("edge-top");
   const panelHeight=strip.offsetHeight;
   strip.style.left=Math.max(8,Math.min(viewportWidth-strip.offsetWidth-8,left))+"px";
-  strip.style.top=(upper?dockHeight+gap:Math.max(2,innerHeight-dockHeight-panelHeight-gap))+"px";
+  strip.style.top=upper?(dockHeight+gap)+"px":"auto";
+  strip.style.bottom=upper?"auto":(dockHeight+gap)+"px";
   window.magnifyController?.stackRegion({
     left:strip.offsetLeft,right:strip.offsetLeft+strip.offsetWidth,height:Math.ceil(dockHeight+gap+panelHeight+4),panelHeight,gap
   });
@@ -2625,7 +2806,7 @@ document.addEventListener("pointerdown",e=>{
 document.addEventListener("keydown",e=>{if(e.key==="Escape")closeVisualStack();});
 window.addEventListener("resize",()=>{
   if(!visualStack)return;
-  visualStack.anchor=visualStack.trigger.getBoundingClientRect();
+  visualStack.anchor=visualRect(visualStack.trigger);
   positionVisualStack();
 });
 function refreshVisualStack(){
@@ -2641,6 +2822,9 @@ function stackDrop(tile,member){
   const key=stackMembersKey(tile.id);
   if(!member.id||(member.kind==="widget"&&(member.id==="x-stack"||member.id.startsWith("stack-"))))return;
   if(window.DDStackStore.append(localStorage,key,member)&&visualStack?.trigger===tile)refreshVisualStack();
+}
+function removeStackMember(key,member){
+  if(window.DDStackStore.remove(localStorage,key,member)&&visualStack?.key===key)refreshVisualStack();
 }
 function restoreShortcutTiles(dock){
   for(const app of readStackMembers("spandock.shortcut-tiles")){
@@ -2659,7 +2843,7 @@ function insertionActions(event){
   const hit=event.target.closest("section.widget");
   const tiles=dockWidgets(dropDock).filter(tile=>!tile.hidden&&!tile.inert);
   const ref=hit||tiles.reduce((best,tile)=>{
-    const box=tile.getBoundingClientRect(),dist=Math.min(Math.abs(x-box.left),Math.abs(x-box.right));
+    const box=visualRect(tile),dist=Math.min(Math.abs(x-box.left),Math.abs(x-box.right));
     return !best||dist<best.dist?{tile,dist}:best;
   },null)?.tile;
   const after=ref&&!beforeTarget(ref,x),appTarget=event.target.closest(".app[data-path]");
@@ -2695,7 +2879,8 @@ function insertionActions(event){
     restoreStackTiles(dropDock);
     await place(stackId);
   };
-  return [["ここにウィジェットを追加",()=>pickWidgets("ここにウィジェットを追加",ids,addWidget)],
+  return [["新しいスタックを追加",()=>addWidget("x-stack")],
+    ["ここにウィジェットを追加",()=>pickWidgets("ここにウィジェットを追加",ids,addWidget)],
     ["ここにアプリアイコンを追加",async()=>{
       const path=(await window.ddPrompt("実行ファイルのパスまたはコマンド",""))?.trim();
       if(!path)return;
@@ -2738,14 +2923,13 @@ function pickStackWidgets(tile){
     .filter(el=>el.id&&!el.matches("#x-stack,[data-stack-instance],[id^='shortcut-']"));
   const ids=[...new Set(items.map(el=>el.id))];
   return invoke("open_settings",{page:"widgets",widgetPicker:{
-    title:tile.title+"にウィジェットを追加",ids,stackKey:stackKeyForPicker
+    title:tile.title+"のウィジェットを編集",ids,stackKey:stackKeyForPicker
   }});
 }
 
 function stackMenu(tile=document.getElementById("x-stack")) {
   const key=stackMembersKey(tile.id);
   const members=readStackMembers(key);
-  const save=()=>localStorage.setItem(key,JSON.stringify(members));
   const choose=(rows,page=0)=>{
     const size=24,offset=page*size;
     const items=rows.slice(offset,offset+size);
@@ -2753,15 +2937,18 @@ function stackMenu(tile=document.getElementById("x-stack")) {
     if(offset+size<rows.length)items.push(["次のページ",()=>choose(rows,page+1)]);
     return widgetMenus.show(items.length?items:[["追加できる項目はありません",()=>{}]]);
   };
-  const add=(kind,choices)=>choose([["完了",()=>{}],...choices.map(entry=>{
-    const selected=members.some(m=>m.kind===kind&&m.id===entry.id);
-    return [(selected?"✓ ":"")+entry.name,()=>{
-      if(selected)members.splice(members.findIndex(m=>m.kind===kind&&m.id===entry.id),1);
-      else members.push({...entry,kind});
-      save();
-      return add(kind,choices);
-    }];
-  })]);
+  const addApps=()=>{
+    const selected=new Set(readStackMembers(key).filter(member=>member?.kind==="app").map(member=>member.id));
+    return choose([["完了",()=>{}],...getApps().map(app=>{
+      const member={kind:"app",id:app.path,name:app.name||app.path};
+      const included=selected.has(member.id);
+      return [(included?"✓ ":"")+member.name,()=>{
+        if(included)removeStackMember(key,member);
+        else stackDrop(tile,member);
+        return addApps();
+      }];
+    })]);
+  };
   const manage=[
     ["スタックの名前を変更",async()=>{
       const answer=await window.ddPrompt("スタックの名前",localStorage.getItem(key+".name")||"スタック");
@@ -2771,10 +2958,10 @@ function stackMenu(tile=document.getElementById("x-stack")) {
         updateStackName(tile);
       }
     }],
-    ["ウィジェットを追加",()=>pickStackWidgets(tile)],
-    ["アプリアイコンを追加",()=>add("app",getApps().map(app=>({id:app.path,name:app.name||app.path}))) ],
+    ["ウィジェットを編集",()=>pickStackWidgets(tile)],
+    ["アプリアイコンを追加",addApps],
   ];
-  if(members.length)manage.push(["スタックから外す",()=>choose(members.map((member,index)=>[member.name,()=>{members.splice(index,1);save();}]))]);
+  if(members.length)manage.push(["スタックから外す",()=>choose(members.map(member=>[member.name,()=>removeStackMember(key,member)]))]);
   return manage;
 }
 const directWidgets=new Set([
@@ -2818,6 +3005,8 @@ for(const tile of dockWidgets(document.getElementById("dock"))) {
     }
     if(record?.type==="stack")items=stackMenu();
     if(event.type==="contextmenu"){
+      const remove=tile.closest(".stack-entry")?.removeStackMember;
+      if(remove)return [["スタックから外す",remove],...items];
       items.unshift(...insertionActions(event));
       const site=miniBrowserSites[tile.id];
       if(site)items.push(["関連サイトをミニブラウザーで開く",()=>openMiniBrowser(tile,site)]);
@@ -2980,7 +3169,7 @@ window.dualdockContentReady?.();
 setTimeout(()=>{
   launcherReady=true;
   refreshRunningApps().finally(refreshMissingIcons);
-  if(!secondaryMonitor&&!window.__DD_SAFE_MODE&&!window.__DD_TEST_APP&&!localStorage.getItem(taskbarImportKey)){
+  if(!secondaryMonitor&&!window.__DD_MACOS&&!window.__DD_SAFE_MODE&&!window.__DD_TEST_APP&&!localStorage.getItem(taskbarImportKey)){
     importTaskbarPins().catch(()=>{});
   }
 },80);

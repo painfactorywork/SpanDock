@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>NSLocationUsageDescription</key>
+    <string>SpanDock uses location permission to display nearby Wi-Fi network names.</string>
+    <key>NSLocationWhenInUseUsageDescription</key>
+    <string>SpanDock uses location permission to display nearby Wi-Fi network names.</string>
+    <key>NSBluetoothAlwaysUsageDescription</key>
+    <string>SpanDock reads battery levels from supported Bluetooth accessories.</string>
+</dict>
+</plist>

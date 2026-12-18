@@ -1,0 +1,41 @@
+name: SpanDock Mac preview
+on:
+  push:
+    branches: [macos/0.31.2-preview]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 65
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test tests/*.test.cjs
+      - run: rustup target add x86_64-apple-darwin
+      - run: bash macos/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macOS-Intel
+          path: dist/*
+          if-no-files-found: error
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: macOS-Intel
+          path: dist
+      - name: Publish Intel Mac prerelease only
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd dist
+          sha256sum -c SHA256SUMS.txt
+          gh release create v0.31.2-mac.1 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false --title 'SpanDock 0.31.2 Mac Preview 1 (Intel)' --notes-file NOTES.md *.dmg *.zip SHA256SUMS.txt

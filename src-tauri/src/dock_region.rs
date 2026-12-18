@@ -17,17 +17,13 @@ use windows::Win32::{
 
 use crate::{Settings, StackPanelRegion};
 
-fn icon_size(cfg: &Settings) -> u32 {
-    cfg.icon_size.clamp(24, 128)
-}
-
 pub fn idle_height(cfg: &Settings) -> u32 {
-    cfg.height.clamp(28, 160).max(icon_size(cfg) + 12).max(44)
+    cfg.height.clamp(28, 160).max(cfg.icon_size + 12).max(44)
         + cfg.padding_top.min(64) + cfg.padding_bottom.min(64)
 }
 
 pub fn window_height(cfg: &Settings) -> u32 {
-    (idle_height(cfg)+200).max(icon_size(cfg) * 5 + 24 + cfg.padding_top.min(64) + cfg.padding_bottom.min(64))
+    (idle_height(cfg)+200).max(cfg.icon_size * 5 + 24 + cfg.padding_top.min(64) + cfg.padding_bottom.min(64))
 }
 
 pub fn cloak_window(window: &WebviewWindow, cloaked: bool) -> Result<(), String> {
@@ -128,7 +124,7 @@ pub fn apply(window: &WebviewWindow, cfg: &Settings, bounds: Option<(f64,f64)>, 
     let mut visible_height = idle;
     if bounds.is_some() {
         let factor = cfg.hover_scale.clamp(1.0, 5.0);
-        let icon = f64::from(icon_size(cfg));
+        let icon = f64::from(cfg.icon_size);
         let widget_height=(44.0*factor.min(1.6)+12.0).ceil() as u32;
         visible_height = (((icon * factor + 24.0).ceil() as u32).max(widget_height) + cfg.padding_top.min(64) + cfg.padding_bottom.min(64)).max(idle);
         if let Some(needed)=headroom.filter(|value|value.is_finite()&&*value>=0.0) {
@@ -146,7 +142,7 @@ pub fn apply(window: &WebviewWindow, cfg: &Settings, bounds: Option<(f64,f64)>, 
     }
     if let Some((left,right))=bounds.filter(|_|panel.is_some()||visible_height>idle){
         let padding=if panel.is_some(){0.0}else if headroom.is_some(){12.0}else{
-            12.0+(f64::from(cfg.hover_range.clamp(30,300))+f64::from(icon_size(cfg))/2.0)
+            12.0+(f64::from(cfg.hover_range.clamp(30,300))+f64::from(cfg.icon_size)/2.0)
                 *(cfg.hover_scale.clamp(1.0,5.0)-1.0)
         };
         let left=(((left-padding)*scale).floor() as i32).clamp(0,width);

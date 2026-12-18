@@ -12,7 +12,7 @@ pub(crate) fn idle_height(settings: &Settings) -> u32 {
     settings
         .height
         .clamp(28, 160)
-        .max(settings.icon_size.clamp(24, 128) + 12)
+        .max(settings.icon_size + 12)
         .max(44)
         + settings.padding_top.min(64)
         + settings.padding_bottom.min(64)
@@ -20,7 +20,7 @@ pub(crate) fn idle_height(settings: &Settings) -> u32 {
 
 pub(crate) fn window_height(settings: &Settings) -> u32 {
     (idle_height(settings) + 200).max(
-        settings.icon_size.clamp(24, 128) * 5
+        settings.icon_size * 5
             + 24
             + settings.padding_top.min(64)
             + settings.padding_bottom.min(64),
@@ -37,7 +37,7 @@ pub(crate) fn apply(
     let strip = idle_height(settings);
     let at_top = settings.edge == "top";
     let scale = settings.hover_scale.clamp(1.0, 5.0);
-    let icon = f64::from(settings.icon_size.clamp(24, 128));
+    let icon = f64::from(settings.icon_size);
     let padding = 12.0
         + if headroom.is_some() {
             0.0

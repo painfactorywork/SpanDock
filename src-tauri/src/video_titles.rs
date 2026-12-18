@@ -86,7 +86,7 @@ pub(crate) async fn video_titles(window: WebviewWindow) -> HashMap<&'static str,
             .collect::<Vec<_>>()
     };
     use tauri::Manager;
-    snapshots
+    let mut titles = snapshots
         .into_iter()
         .filter(|(service, _)| {
             window
@@ -97,5 +97,24 @@ pub(crate) async fn video_titles(window: WebviewWindow) -> HashMap<&'static str,
                 .and_then(provider)
                 == Some(*service)
         })
-        .collect()
+        .collect::<HashMap<_, _>>();
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
+    if let Ok(profile) = window.app_handle().path().app_data_dir() {
+        for service in ["netflix", "prime-video", "disney-plus", "hulu", "u-next", "apple-tv"] {
+            let path = profile.join("Chromium").join(format!("video-title-{service}.json"));
+            let fresh = std::fs::metadata(&path).ok().is_some_and(|file| {
+                file.len() <= 2048 && file.modified().ok().and_then(|time| time.elapsed().ok())
+                    .is_some_and(|age| age < Duration::from_secs(12))
+            });
+            if fresh {
+                if let Some(title) = std::fs::read(path).ok()
+                    .and_then(|data| serde_json::from_slice::<Report>(&data).ok())
+                    .and_then(|report| report.title).filter(|title| !title.trim().is_empty())
+                {
+                    titles.insert(service, title.chars().take(180).collect());
+                }
+            }
+        }
+    }
+    titles
 }

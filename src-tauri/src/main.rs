@@ -17,12 +17,28 @@ use tauri::{
 #[cfg(windows)]
 mod appbar;
 #[cfg(windows)]
+mod repair;
+#[cfg(windows)]
 mod dock_region;
 #[cfg(target_os = "linux")]
 #[path = "linux/dock_region.rs"]
 mod dock_region;
 #[cfg(target_os = "linux")]
 mod linux_apps;
+#[cfg(target_os = "macos")]
+mod macos_apps;
+#[cfg(target_os = "macos")]
+#[path="macos/integration.rs"]
+mod mac_integration;
+#[cfg(target_os = "macos")]
+#[path = "macos/dock_region.rs"]
+mod dock_region;
+#[cfg(target_os = "macos")]
+#[path = "macos/native_dock.rs"]
+mod native_dock;
+#[cfg(target_os = "macos")]
+#[path = "macos/quick_controls.rs"]
+mod macos_controls;
 #[cfg(windows)]
 mod catalog_widgets;
 #[cfg(windows)]
@@ -50,7 +66,9 @@ mod wifi;
 mod x_oauth;
 #[cfg(windows)]
 mod system_media;
-#[cfg(target_os = "linux")]
+#[cfg(any(windows, target_os = "macos"))]
+mod process_monitor;
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 #[path="linux/web_music.rs"]
 mod system_media;
 mod prompts;
@@ -82,6 +100,9 @@ struct Settings {
     hidden_widgets: Vec<String>,
     enabled_extras: Vec<String>,
     hide_taskbar: bool,
+    video_gpu: String,
+    #[cfg(target_os = "macos")]
+    hide_macos_dock: bool,
     reserve_dock_space: bool,
     widget_order: Vec<String>,
     widget_display: std::collections::HashMap<String, String>,
@@ -97,6 +118,7 @@ struct Settings {
     padding_bottom: u32,
     padding_left: u32,
     padding_right: u32,
+    #[serde(deserialize_with = "deserialize_icon_size")]
     icon_size: u32,  // launcher icon button size (px)
     tray_icon_size: u32, // system tray icon size (px)
     secondary_tray_mode: String,
@@ -135,6 +157,9 @@ impl Default for Settings {
             hidden_widgets: Vec::new(),
             enabled_extras: Vec::new(),
             hide_taskbar: true,
+            video_gpu: "auto".into(),
+            #[cfg(target_os = "macos")]
+            hide_macos_dock: false,
             widget_order: Vec::new(),
             widget_display: Default::default(),
             height: 56,
@@ -184,6 +209,15 @@ impl Default for Settings {
     }
 }
 
+#[cfg(not(target_os = "macos"))]
+const STARTUP_MIGRATION_LAYOUT: &str = include_str!("../../migration-layout.json");
+#[cfg(target_os = "macos")]
+const STARTUP_MIGRATION_LAYOUT: &str = "{}";
+
+fn deserialize_icon_size<'de, D: serde::Deserializer<'de>>(input: D) -> Result<u32, D::Error> {
+    Ok(u32::deserialize(input)?.clamp(16, 160))
+}
+
 fn settings_path<R: Runtime>(app: &AppHandle<R>) -> Option<PathBuf> {
     let dir = app.path().app_config_dir().ok()?;
     Some(dir.join("settings.json"))
@@ -197,7 +231,7 @@ fn load_settings<R: Runtime>(app: &AppHandle<R>) -> Settings {
             }
         }
     }
-    let migration: serde_json::Value = serde_json::from_str(include_str!("../../migration-layout.json")).unwrap_or_default();
+    let migration: serde_json::Value = serde_json::from_str(STARTUP_MIGRATION_LAYOUT).unwrap_or_default();
     let mut settings: Settings = serde_json::from_value(migration["settings"].clone()).unwrap_or_default();
     if let Some(layout) = migration.get("layout") {
         let full = layout["full_width"].as_bool().unwrap_or(true);
@@ -220,7 +254,7 @@ async fn lumabar_import() -> Result<serde_json::Value, String> {
 }
 
 fn read_lumabar_import() -> serde_json::Value {
-    let mut result: serde_json::Value = serde_json::from_str(include_str!("../../migration-layout.json")).unwrap_or_default();
+    let mut result: serde_json::Value = serde_json::from_str(STARTUP_MIGRATION_LAYOUT).unwrap_or_default();
     let mut sns = Vec::new();
     if let Some(roaming) = std::env::var_os("APPDATA") {
         let root = PathBuf::from(roaming).join("com.lumabar.dock");
@@ -471,6 +505,8 @@ fn launch_target(path: String) -> Result<(), String> {
     }
     #[cfg(target_os = "linux")]
     linux_apps::launch(trimmed)?;
+    #[cfg(target_os = "macos")]
+    macos_apps::launch(trimmed)?;
     Ok(())
 }
 
@@ -504,7 +540,19 @@ async fn apply_settings(
         let resized=size_changed(&current,&settings)
             ||current.reserve_dock_space!=settings.reserve_dock_space
             ||current.hide_taskbar!=settings.hide_taskbar;
-        save_settings(&app,&settings)?;
+        #[cfg(target_os = "macos")]
+        if current.hide_macos_dock != settings.hide_macos_dock {
+            native_dock::set_hidden(&app, settings.hide_macos_dock)?;
+        }
+        if let Err(error) = save_settings(&app, &settings) {
+            #[cfg(target_os = "macos")]
+            if current.hide_macos_dock != settings.hide_macos_dock {
+                if let Err(restore_error) = native_dock::set_hidden(&app, current.hide_macos_dock) {
+                    return Err(format!("{error}。標準Dockの設定を復元できませんでした。 {restore_error}"));
+                }
+            }
+            return Err(error);
+        }
         *current=settings.clone();
         resized
     };
@@ -595,6 +643,7 @@ impl StackPanelRegion {
     }
 }
 
+#[cfg(not(target_os = "macos"))]
 fn size_canvas_for_stack(
     window: &tauri::WebviewWindow,
     cfg: &Settings,
@@ -645,6 +694,7 @@ async fn set_dock_hover(window:tauri::WebviewWindow,state:State<'_,Mutex<Setting
     let bounds=launcher_left.zip(launcher_right).filter(|(left,right)|
         expanded&&(enabled||stack_open==Some(true))&&left.is_finite()&&right.is_finite()&&left<right);
     let stack_height = if stack_open == Some(true) && bounds.is_some() { headroom } else { None };
+    #[cfg(not(target_os = "macos"))]
     size_canvas_for_stack(&window, &cfg, stack_height)?;
     let panel = stack_height.and(stack_panel_height)
         .filter(|height| height.is_finite() && (1.0..=8192.0).contains(height))
@@ -717,8 +767,32 @@ fn window_trace(app:&AppHandle,message:&str) {
     if let Ok(dir)=app.path().app_config_dir(){let _=std::fs::create_dir_all(&dir);if let Ok(mut file)=std::fs::OpenOptions::new().create(true).append(true).open(dir.join("window-diagnostics.log")){let _=writeln!(file,"{message}");}}
 }
 
+fn set_screen_geometry(
+    window: &tauri::WebviewWindow,
+    position: PhysicalPosition<i32>,
+    size: PhysicalSize<u32>,
+    _target_scale: f64,
+) -> tauri::Result<()> {
+    #[cfg(target_os = "macos")]
+    {
+        // Passing physical coordinates makes Tao divide by the window's
+        // current scale, which may belong to a different monitor.
+        window.set_size(size.to_logical::<f64>(_target_scale))?;
+        window.set_position(position.to_logical::<f64>(_target_scale))?;
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        window.set_size(size)?;
+        window.set_position(position)?;
+    }
+    Ok(())
+}
+
 /// Place the settings popover just above the dock, near the cursor.
 fn place_popover(app: &AppHandle, win: &tauri::WebviewWindow, page: &str) {
+    #[cfg(target_os = "macos")]
+    let cursor = dock_region::desktop_cursor(app).ok();
+    #[cfg(not(target_os = "macos"))]
     let cursor = app.cursor_position().ok();
     let mon = cursor
         .and_then(|c| app.monitor_from_point(c.x, c.y).ok().flatten())
@@ -734,8 +808,7 @@ fn place_popover(app: &AppHandle, win: &tauri::WebviewWindow, page: &str) {
             let height = ((820.0 * scale).round() as u32).min(area.size.height.saturating_sub(2 * margin)).max(1);
             let x = area.position.x + (area.size.width.saturating_sub(width) / 2) as i32;
             let y = area.position.y + (area.size.height.saturating_sub(height) / 2) as i32;
-            let _ = win.set_size(PhysicalSize::new(width, height));
-            let _ = win.set_position(PhysicalPosition::new(x, y));
+            let _ = set_screen_geometry(win, PhysicalPosition::new(x, y), PhysicalSize::new(width, height), scale);
         } else {
             let _ = win.set_size(tauri::LogicalSize::new(1040.0, 720.0));
             let _ = win.center();
@@ -758,6 +831,8 @@ fn place_popover(app: &AppHandle, win: &tauri::WebviewWindow, page: &str) {
     let cfg = app.state::<Mutex<Settings>>().lock().map(|s| s.clone()).unwrap_or_default();
     let dock_h = (cfg.height as f64 * scale).round() as i32;
 
+    #[cfg(target_os = "macos")]
+    let cursor = cursor.map(|point| point.to_physical::<f64>(scale));
     let cx = cursor.map(|c| c.x as i32).unwrap_or(mx + mw / 2);
     let mut x = cx - w_px / 2;
     if x < mx + margin {
@@ -772,8 +847,8 @@ fn place_popover(app: &AppHandle, win: &tauri::WebviewWindow, page: &str) {
         my + mh - dock_h - h_px - margin - (cfg.margin as f64 * scale).round() as i32
     }.clamp(my + margin, (my + mh - h_px - margin).max(my + margin));
 
-    let _ = win.set_size(PhysicalSize::new(w_px.max(1) as u32, h_px.max(1) as u32));
-    let _ = win.set_position(PhysicalPosition::new(x, y));
+    let _ = set_screen_geometry(win, PhysicalPosition::new(x, y),
+        PhysicalSize::new(w_px.max(1) as u32, h_px.max(1) as u32), scale);
 }
 
 fn show_settings_window(app: &AppHandle) -> tauri::Result<()> {
@@ -810,7 +885,7 @@ fn show_settings_page_for_layout(app: &AppHandle, page: &str, layout: Option<ser
     window_trace(app,"settings building");
     let _=widget_popup::begin_panel_load("settings");
     let win = WebviewWindowBuilder::new(app, "settings", WebviewUrl::App("settings.html".into()))
-        .initialization_script(format!("window.__DD_LINUX = {};", cfg!(target_os = "linux")))
+        .initialization_script(format!("window.__DD_LINUX = {}; window.__DD_MACOS = {};", cfg!(target_os = "linux"), cfg!(target_os = "macos")))
         .initialization_script(format!("window.__DD_SETTINGS_PAGE = {};",serde_json::to_string(page).unwrap()))
         .initialization_script(format!("window.__DD_SETTINGS_LAYOUT = {};", serde_json::json!(layout)))
         .initialization_script(format!("window.__DD_WIDGET_PICKER = {};", serde_json::json!(picker)))
@@ -862,12 +937,17 @@ fn dock_bounds(cfg:&Settings,m:&tauri::Monitor)->(PhysicalPosition<i32>,Physical
     let scale = m.scale_factor();
     let pos = m.position();
     let size = m.size();
+    let margin = (cfg.margin as f64*scale).round() as i32;
+    // The macOS click-through region already limits input to the dock and stack.
+    // Keep the canvas fixed so opening a stack does not move or resize its webview.
+    #[cfg(target_os = "macos")]
+    let h = size.height.saturating_sub(margin.max(0) as u32).max(1);
+    #[cfg(not(target_os = "macos"))]
     let h = (f64::from(dock_region::window_height(cfg))*scale).round() as u32;
     #[cfg(target_os = "linux")]
     let h = h.min(size.height);
     let w = ((size.width as f64)*width_pct/100.0).round() as u32;
     let w = w.min(size.width).max(1);
-    let margin = (cfg.margin as f64*scale).round() as i32;
     let free = size.width as i32-w as i32;
     let x = pos.x+match cfg.align.as_str() {
         "left" => margin.min(free),
@@ -880,8 +960,13 @@ fn dock_bounds(cfg:&Settings,m:&tauri::Monitor)->(PhysicalPosition<i32>,Physical
 
 fn position_dock(win:&tauri::WebviewWindow,cfg:&Settings,m:&tauri::Monitor,reserve:bool)->tauri::Result<()> {
     let (position,dock_size)=dock_bounds(cfg,m);
-    if win.outer_size()? != dock_size {win.set_size(dock_size)?;}
-    if win.outer_position()? != position {win.set_position(position)?;}
+    #[cfg(target_os = "macos")]
+    set_screen_geometry(win, position, dock_size, m.scale_factor())?;
+    #[cfg(not(target_os = "macos"))]
+    {
+        if win.outer_size()? != dock_size {win.set_size(dock_size)?;}
+        if win.outer_position()? != position {win.set_position(position)?;}
+    }
     dock_region::apply(win,cfg,None,None,None).map_err(std::io::Error::other)?;
     #[cfg(target_os = "linux")]
     if reserve && win.is_visible()? { dock_region::reserve_work_area(win,cfg)?; }
@@ -961,6 +1046,9 @@ struct WidgetDropDisplay {
 fn widget_drop_display(window: tauri::WebviewWindow, state: State<'_, Mutex<Settings>>) -> Result<Option<WidgetDropDisplay>, String> {
     if !window.label().starts_with("dock-") { return Ok(None); }
     let app=window.app_handle();
+    #[cfg(target_os = "macos")]
+    let point=dock_region::desktop_cursor(app).map_err(|error|error.to_string())?;
+    #[cfg(not(target_os = "macos"))]
     let point=app.cursor_position().map_err(|error|error.to_string())?;
     let cfg=state.lock().map_err(|error|error.to_string())?.clone();
     let primary=app.primary_monitor().map_err(|error|error.to_string())?;
@@ -971,6 +1059,8 @@ fn widget_drop_display(window: tauri::WebviewWindow, state: State<'_, Mutex<Sett
         if source.as_ref().is_some_and(|source| source.position()==monitor.position()) { continue; }
         let pos=dock.inner_position().map_err(|error|error.to_string())?;
         let size=dock.inner_size().map_err(|error|error.to_string())?;
+        #[cfg(target_os = "macos")]
+        let point=point.to_physical::<f64>(monitor.scale_factor());
         let strip=f64::from(dock_region::idle_height(&cfg))*monitor.scale_factor();
         let height=f64::from(size.height);
         let top=f64::from(pos.y)+if cfg.edge=="top" {0.0} else {(height-strip).max(0.0)};
@@ -1012,6 +1102,13 @@ fn preview_dock_size(window:tauri::WebviewWindow,state:State<'_,Mutex<Settings>>
 
 fn ordered_monitors(app: &AppHandle) -> tauri::Result<Vec<tauri::Monitor>> {
     let mut monitors = app.available_monitors()?;
+    #[cfg(target_os = "macos")]
+    monitors.sort_by(|left,right| {
+        let a=left.position().to_logical::<f64>(left.scale_factor());
+        let b=right.position().to_logical::<f64>(right.scale_factor());
+        a.x.total_cmp(&b.x).then_with(|| a.y.total_cmp(&b.y))
+    });
+    #[cfg(not(target_os = "macos"))]
     monitors.sort_by_key(|monitor| (monitor.position().x, monitor.position().y));
     Ok(monitors)
 }
@@ -1048,8 +1145,15 @@ fn spawn_docks(app: &AppHandle) -> tauri::Result<()> {
         .map(|g| g.clone())
         .unwrap_or_default();
     let dock_height = f64::from(dock_region::idle_height(&cfg));
-    let has_secondary = monitors.len() > 1;
     let primary = app.primary_monitor()?;
+    let mut monitors = monitors;
+    if cfg.secondary_display_mode == "primary-only" {
+        let index = primary.as_ref()
+            .and_then(|primary| monitors.iter().position(|monitor| monitor.position() == primary.position()))
+            .unwrap_or(0);
+        monitors = vec![monitors.swap_remove(index)];
+    }
+    let has_secondary = monitors.len() > 1;
     let screens = serde_json::Value::Array(monitors.iter().enumerate().map(|(i, monitor)| {
         serde_json::json!({
             "primary": primary.as_ref().map(|p| p.position() == monitor.position()).unwrap_or(i == 0),
@@ -1063,7 +1167,7 @@ fn spawn_docks(app: &AppHandle) -> tauri::Result<()> {
         let _=widget_popup::begin_panel_load(&label);
         let startup_settings = serde_json::to_string(&cfg).unwrap_or_else(|_| "null".into());
         let win = WebviewWindowBuilder::new(app, label, WebviewUrl::App("index.html".into()))
-            .initialization_script(format!("window.__DD_LINUX = {};", cfg!(target_os = "linux")))
+            .initialization_script(format!("window.__DD_LINUX = {}; window.__DD_MACOS = {};", cfg!(target_os = "linux"), cfg!(target_os = "macos")))
             .initialization_script(format!("window.__DD_INITIAL_SETTINGS = {startup_settings};"))
             .initialization_script(format!("window.__DD_SECONDARY_MONITOR = {}; window.__DD_SECONDARY = {}; window.__DD_SAFE_MODE = {}; window.__DD_HAS_SECONDARY_DOCK = {has_secondary}; window.__DD_DOCK_SCREENS = {screens}; window.__DD_DOCK_SCREEN_INDEX = {i}; window.__DD_DOCK_GENERATION = {generation};",
                 !is_primary, !is_primary&&cfg.secondary_display_mode!="mirror"&&cfg.secondary_display_mode!="extend", std::env::args().any(|a|a=="--safe-mode")))
@@ -1124,9 +1228,15 @@ fn main() {
         if !handle.is_invalid()&&unsafe{GetLastError()}.0==183{unsafe{let _=CloseHandle(handle);}return;}
         if handle.is_invalid(){None}else{Some(Instance(handle))}
     };
+    #[cfg(windows)]
+    if let Err(error) = repair::ensure_runtime() {
+        let _ = taskbar::set_hidden(false);
+        repair::notify(&error);
+        return;
+    }
     let preview_test=std::env::args().any(|a|a=="--preview-test");
     let mut fixture=if preview_test {std::process::Command::new(std::env::current_exe().unwrap()).args(["--window-fixture",&std::process::id().to_string()]).spawn().ok()}else{None};
-    tauri::Builder::default()
+    let builder = tauri::Builder::default()
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_autostart::init(
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
@@ -1183,6 +1293,30 @@ fn main() {
             catalog_widgets::get_widget_service,
             #[cfg(windows)]
             system_media::get_top_processes,
+            #[cfg(target_os = "macos")]
+            process_monitor::get_top_processes,
+            #[cfg(target_os = "macos")]
+            macos_controls::get_audio_snapshot,
+            #[cfg(target_os = "macos")]
+            macos_controls::get_audio_mixer,
+            #[cfg(target_os = "macos")]
+            macos_controls::audio_control,
+            #[cfg(target_os = "macos")]
+            macos_controls::adjust_audio_volume,
+            #[cfg(target_os = "macos")]
+            macos_controls::set_output_volume,
+            #[cfg(target_os = "macos")]
+            macos_controls::get_radio_snapshot,
+            #[cfg(target_os = "macos")]
+            macos_controls::set_radio_enabled,
+            #[cfg(target_os = "macos")]
+            macos_controls::mac_input_sources,
+            #[cfg(target_os = "macos")]
+            macos_controls::list_wifi_networks,
+            #[cfg(target_os = "macos")]
+            macos_controls::connect_wifi_network,
+            #[cfg(target_os = "macos")]
+            macos_controls::get_bluetooth_devices,
             #[cfg(windows)]
             system_media::get_audio_snapshot,
             #[cfg(windows)]
@@ -1261,9 +1395,31 @@ fn main() {
             widget_drop_display,
             widget_popup::open_launcher_search,
             #[cfg(windows)]
+            widget_popup::open_secondary_start,
+            #[cfg(windows)]
             catalog_widgets::list_start_menu_apps,
             #[cfg(target_os = "linux")]
             linux_apps::list_start_menu_apps,
+            #[cfg(target_os = "macos")]
+            macos_apps::list_start_menu_apps,
+            #[cfg(target_os = "macos")]
+            mac_integration::mac_panel,
+            #[cfg(target_os = "macos")]
+            mac_integration::search_pc_files,
+            #[cfg(target_os = "macos")]
+            mac_integration::cancel_pc_search,
+            #[cfg(target_os = "macos")]
+            mac_integration::save_settings_export,
+            #[cfg(target_os = "macos")]
+            macos_apps::list_running_apps,
+            #[cfg(target_os = "macos")]
+            macos_controls::list_dock_apps,
+            #[cfg(target_os = "macos")]
+            macos_apps::get_app_icon,
+            #[cfg(target_os = "macos")]
+            macos_apps::open_system_settings,
+            #[cfg(target_os = "macos")]
+            macos_apps::open_task_view,
             #[cfg(windows)]
             catalog_widgets::search_pc_files,
             #[cfg(windows)]
@@ -1354,6 +1510,9 @@ fn main() {
             _ => {}
         })
         .on_window_event(|window,event|{
+            if matches!(event, tauri::WindowEvent::Destroyed) {
+                widget_popup::forget_panel_load(window.label());
+            }
             if window.label().starts_with("video-mini-") {
                 match event {
                     tauri::WindowEvent::Resized(_) => video_sizes::remember(window, false),
@@ -1378,6 +1537,11 @@ fn main() {
         .setup(|app| {
             let handle = app.handle().clone();
 
+            #[cfg(target_os = "macos")]
+            {
+                app.set_activation_policy(tauri::ActivationPolicy::Accessory);
+                dock_region::watch_pointer(handle.clone());
+            }
             // Load persisted settings before any dock is created.
             let mut loaded = load_settings(&handle);
             if std::env::args().any(|a| a == "--safe-mode") {
@@ -1405,17 +1569,28 @@ fn main() {
                     loaded.hidden_widgets.push("w-tray".into());
                 }
             }
+            #[cfg(target_os = "macos")]
+            {
+                loaded.hide_taskbar = false;
+                if std::env::args().any(|arg| arg == "--safe-mode" || arg == "--preview-test") {
+                    loaded.hide_macos_dock = false;
+                }
+                loaded.reserve_dock_space = false;
+                if !loaded.hidden_widgets.iter().any(|id| id == "w-tray") {
+                    loaded.hidden_widgets.push("w-tray".into());
+                }
+            }
             app.manage(Mutex::new(loaded));
             #[cfg(windows)]
             {
-                let hidden=handle.state::<Mutex<Settings>>().lock().map(|s|s.hide_taskbar).unwrap_or(false);
-                let _=taskbar::set_hidden(hidden);
+                // Keep Explorer available until at least one dock has rendered.
                 let monitor=handle.clone();
                 std::thread::spawn(move||loop{
                     std::thread::sleep(std::time::Duration::from_secs(2));
                     let settings=monitor.state::<Mutex<Settings>>().lock().ok().map(|settings|settings.clone());
                     if let Some(settings)=&settings {
-                        let _ = taskbar::set_hidden(settings.hide_taskbar);
+                        let visible=monitor.webview_windows().iter().any(|(label,w)| label.starts_with("dock-") && w.is_visible().unwrap_or(false));
+                        let _ = taskbar::set_hidden(visible && settings.hide_taskbar);
                     }
                     let previewing=monitor.state::<DockSizePreview>().0.lock().map(|preview|preview.is_some()).unwrap_or(true);
                     for (label, window) in monitor.webview_windows() {
@@ -1438,7 +1613,7 @@ fn main() {
                 .menu(&menu)
                 .show_menu_on_left_click(true)
                 .build(app);
-            #[cfg(windows)]
+            #[cfg(any(windows, target_os = "macos"))]
             tray?;
             #[cfg(target_os = "linux")]
             if let Err(error) = tray { window_trace(&handle, &format!("tray unavailable: {error}")); }
@@ -1459,26 +1634,42 @@ fn main() {
                         Err(error) => {
                             window_trace(&handle, &format!("dock startup failed: {error}"));
                             if delay_seconds == 0 {
+                                #[cfg(windows)] {
+                                    let _=taskbar::set_hidden(false);
+                                    repair::notify("ドックを表示できませんでした。再起動または上書きインストールをお試しください。");
+                                    handle.exit(1);
+                                }
                                 return;
                             }
                             std::thread::sleep(std::time::Duration::from_secs(delay_seconds));
                         }
                     }
                 }
-                #[cfg(windows)]
-                {let hide=handle.state::<Mutex<Settings>>().lock().map(|s|s.hide_taskbar).unwrap_or(false);let _=taskbar::set_hidden(hide);}
-                std::thread::sleep(std::time::Duration::from_millis(400));
-                if let Err(error) = dock_menu_window(&handle) {
-                    window_trace(&handle, &format!("menu warmup failed: {error}"));
-                }
-                if let Err(error) = widget_popup::warm_widget_menu(&handle) {
-                    window_trace(&handle, &format!("widget menu warmup failed: {error}"));
+
+                #[cfg(target_os = "macos")]
+                {
+                    let settings = handle.state::<Mutex<Settings>>();
+                    let settings = settings.lock().unwrap_or_else(|error| error.into_inner());
+                    if let Err(error) = native_dock::set_hidden(&handle, settings.hide_macos_dock) {
+                        window_trace(&handle, &format!("macOS Dock preference: {error}"));
+                    }
                 }
             });
             Ok(())
-        })
-        .run(tauri::generate_context!())
-        .expect("error while running SpanDock");
+        });
+    #[cfg(not(target_os = "macos"))]
+    builder.run(tauri::generate_context!()).expect("error while running SpanDock");
+    #[cfg(target_os = "macos")]
+    builder.build(tauri::generate_context!()).expect("error while building SpanDock")
+        .run(|app, event| {
+            if matches!(event, tauri::RunEvent::Exit) {
+                let settings = app.state::<Mutex<Settings>>();
+                let _settings = settings.lock().unwrap_or_else(|error| error.into_inner());
+                if let Err(error) = native_dock::set_hidden(app, false) {
+                    window_trace(app, &format!("restore macOS Dock preference: {error}"));
+                }
+            }
+        });
     #[cfg(windows)]
     let _=taskbar::set_hidden(false);
     if let Some(child)=fixture.as_mut(){let _=child.kill();let _=child.wait();}

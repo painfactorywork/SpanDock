@@ -54,7 +54,7 @@ window.installExtras = function(ctx) {
   }
   async function openCloudDetails(record,tile){
     await refreshCloudDrives();
-    const box=tile.getBoundingClientRect();
+    const box=window.dockVisualRect?.(tile)??tile.getBoundingClientRect();
     return invoke('open_cloud_drive_status',{provider:record.provider,name:record.title,url:record.url,
       folder:cloudFolders[record.provider]||null,x:box.left+box.width/2,y:box.top+box.height/2});
   }
@@ -157,7 +157,7 @@ window.installExtras = function(ctx) {
       tile.tabIndex=0;
       tile.setAttribute('role','button');
       const open=()=>{
-        const bounds=tile.getBoundingClientRect();
+        const bounds=window.dockVisualRect?.(tile)??tile.getBoundingClientRect();
         invoke("open_tool_widget",{x:bounds.left+bounds.width/2,y:bounds.top+bounds.height/2,tool:"calculator"})
           .catch(error=>alert(String(error)));
       };
@@ -211,7 +211,17 @@ window.installExtras = function(ctx) {
         if(event.key==='Enter'||event.key===' '){event.preventDefault();openMenu();}
       });
     }
-    if(record.name==='Language')tile.addEventListener('click',()=>invoke('launch_app',{path:'ms-settings:regionlanguage'}));
+    if(record.name==='Language'){
+      if(window.__DD_MACOS){
+        tile.tabIndex=0;
+        tile.setAttribute("role","button");
+        tile.setAttribute("aria-haspopup","menu");
+        tile.addEventListener("click",()=>openInputSources().catch(error=>alert(String(error))));
+        tile.addEventListener("keydown",event=>{
+          if(event.key==="Enter"||event.key===" "){event.preventDefault();tile.click();}
+        });
+      }else tile.addEventListener('click',()=>invoke('launch_app',{path:'ms-settings:regionlanguage'}));
+    }
     if(record.type==='world')tile.addEventListener('click',async()=>{
       const timezone=await window.ddPrompt('タイムゾーン（例: America/New_York）',localStorage.getItem('dd.extra-timezone')||'America/New_York');
       if(!timezone)return;
@@ -270,9 +280,28 @@ window.installExtras = function(ctx) {
     if(event.payload)alert(event.payload);
     recycle();
   }).catch(()=>{});
+  async function macInputSources(selected){
+    if(selected)await invoke("mac_input_sources",{selected});
+    const sources=await invoke("mac_input_sources");
+    const record=records.find(record=>record.name==="Language");
+    if(record)set(record,sources.find(source=>source.selected)?.name||"入力ソースなし");
+    return sources;
+  }
+  async function openInputSources(){
+    const sources=await macInputSources().catch(()=>[]);
+    const rows=sources.slice(0,38).map(source=>[
+      (source.selected?"✓ ":"")+source.name,()=>macInputSources(source.id)
+    ]);
+    rows.push(["キーボード設定",()=>invoke("open_system_settings",{panel:"keyboard"})]);
+    return showMenu(rows);
+  }
   async function native() {
     if(nativeBusy)return;
     if(!active('battery')&&!active('native'))return;
+    if(window.__DD_MACOS){
+      if(widgetEnabled("x-language"))await macInputSources().catch(()=>{});
+      return;
+    }
     let snapshot=nativeCache;
     if(!snapshot||Date.now()-nativeUpdated>=5000) {
       nativeBusy=true;

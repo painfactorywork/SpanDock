@@ -829,13 +829,15 @@ dependencies = [
 
 [[package]]
 name = "dualdock"
-version = "0.2.98"
+version = "0.31.2"
 dependencies = [
  "base64 0.22.1",
  "chrono",
  "gio",
  "gtk",
  "image",
+ "objc2-app-kit",
+ "objc2-foundation",
  "raw-window-handle",
  "reqwest 0.12.28",
  "serde",

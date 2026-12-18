@@ -9,7 +9,7 @@ window.installWidgetMenus = function(invoke) {
   async function show(items,anchor) {
     await ready;actions.clear();
     const entries=items.filter(Boolean).map(([label,action])=>{
-      const id=String(++sequence);actions.set(id,action);return {id,label};
+      const id=String(++sequence);actions.set(id,action);return {id,label:window.SpanDockLocale?.t(label)??label};
     });
     await invoke('open_widget_menu',anchor?{items:entries,...anchor}:{items:entries});
   }

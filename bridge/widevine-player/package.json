@@ -1,0 +1,6 @@
+{
+  "name": "spandock-widevine-player",
+  "version": "0.1.0",
+  "private": true,
+  "main": "main.cjs"
+}

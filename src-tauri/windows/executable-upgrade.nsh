@@ -37,6 +37,28 @@ Var SpanDockUpdateSession
 !macroend
 
 !macro NSIS_HOOK_POSTINSTALL
+  ; The fixed runtime is required even when the machine has Evergreen.
+  ${IfNot} ${FileExists} "$INSTDIR\DockRuntime\x64\msedgewebview2.exe"
+  ${OrIfNot} ${FileExists} "$INSTDIR\DockRuntime\x64\msedge.dll"
+  ${OrIfNot} ${FileExists} "$INSTDIR\DockRuntime\x64\resources.pak"
+    MessageBox MB_ICONSTOP|MB_OK "SpanDock WebView2 runtime is incomplete. Please reinstall SpanDock." /SD IDOK
+    SetErrorLevel 2
+    Abort
+  ${EndIf}
+  ; Unpackaged fixed WebView2 on Windows 10 requires AppContainer read/execute.
+  Push $0
+  ReadRegStr $0 HKLM "SOFTWARE\Microsoft\Windows NT\CurrentVersion" "CurrentBuildNumber"
+  ${If} $0 >= 10240
+  ${AndIf} $0 < 22000
+    nsExec::ExecToLog '"$SYSDIR\icacls.exe" "$INSTDIR\DockRuntime\x64" /grant "*S-1-15-2-1:(OI)(CI)(RX)" "*S-1-15-2-2:(OI)(CI)(RX)"'
+    Pop $0
+    ${If} $0 != 0
+      MessageBox MB_ICONSTOP|MB_OK "Cannot set WebView2 runtime permissions." /SD IDOK
+      SetErrorLevel 3
+      Abort
+    ${EndIf}
+  ${EndIf}
+  Pop $0
   Push $0
   ReadRegStr $0 HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "SpanDock"
   ${If} $0 == "$INSTDIR\dualdock.exe"

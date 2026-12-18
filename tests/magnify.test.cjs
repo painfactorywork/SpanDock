@@ -1,4 +1,20 @@
 const {test}=require('node:test');const assert=require('node:assert/strict');const fs=require('node:fs');const vm=require('node:vm');
+test('macOS widget anchors use the visible rectangle on both WebKit zoom behaviors',()=>{
+ const source=fs.readFileSync(require.resolve('../src/magnify.js'),'utf8');
+ for(const [probeWidth,reported,expectedScale] of [[10,40,1.5],[20,60,1]]){
+  const window={__DD_MACOS:true,CSS:{supports:()=>true}};
+  const probe={style:{},getBoundingClientRect:()=>({width:probeWidth}),remove(){}};
+  const document={createElement:()=>probe,body:{append(){}}};
+  const DOMRect=class{constructor(x,y,width,height){Object.assign(this,{x,y,width,height});}};
+  vm.runInNewContext(source,{window,document,DOMRect,getComputedStyle:()=>({zoom:'1.5'})});
+  const rect={x:reported,y:10,width:reported,height:20};
+  const widget={getBoundingClientRect:()=>rect,closest:()=>widget};
+  const anchor=window.dockVisualRect(widget);
+  assert.equal(anchor.x,reported*expectedScale);
+  assert.equal(anchor.width,60);
+  assert.equal(anchor.height,20*expectedScale);
+ }
+});
 test('magnification allocates native headroom, supports 3x, and releases it on leave',async()=>{
  const events={apps:{},dock:{},window:{}},style=new Map(),neighborStyle=new Map(),surface=new Map(),surfaceClasses=new Set();
  const makeButton=(left,properties)=>({closest:()=>null,offsetWidth:40,offsetLeft:left-80,style:{setProperty:(k,v)=>properties.set(k,v),removeProperty:k=>properties.delete(k)},getBoundingClientRect:()=>({left,right:left+40,top:10,bottom:50,width:40})});

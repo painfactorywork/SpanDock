@@ -21,11 +21,14 @@
   }
   if(!auto){
     if(window.__DD_SECONDARY_MONITOR || window.__DD_SAFE_MODE)return;
+    let checking=false, retryAt=0;
     async function check(){
       const cfg=read();
-      if(!cfg.auto || Date.now()-(cfg.checked||0)<6*3600000)return;
-      store({...cfg,checked:Date.now()});
-      try{await invoke(true);}catch(error){console.warn("SpanDock update",error);}
+      if(checking || Date.now()<retryAt || !cfg.auto || Date.now()-(cfg.checked||0)<6*3600000)return;
+      checking=true;
+      try{await invoke(true);store({...read(),checked:Date.now()});}
+      catch(error){retryAt=Date.now()+15*60000;console.warn("SpanDock update",error);}
+      finally{checking=false;}
     }
     setTimeout(check,30000);setInterval(check,60000);return;
   }
@@ -37,11 +40,12 @@
     status.textContent="保存しました。";
   };
   async function run(apply){
-    store({auto:auto.checked,checked:Date.now()});
+    install.hidden=true;
     check.disabled=install.disabled=auto.disabled=true;
     status.textContent=apply?"更新をダウンロードしています…":"更新を確認しています…";
     try{
       const version=await invoke(apply);
+      store({auto:auto.checked,checked:Date.now()});
       status.textContent=version?"更新版 "+version+" が見つかりました。":"最新版です。";
       install.hidden=!version;
     }catch(error){status.textContent="更新できませんでした。"+String(error);}

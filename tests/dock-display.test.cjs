@@ -61,7 +61,7 @@ test("each screen gets its own stack on the same extended rail",()=>{
   }
 });
 
-test("default stack shares widgets across screens while separate stacks retain their own layouts",()=>{
+test("default and named stacks use separate storage on each screen and layout",()=>{
   const vm=require("node:vm"),fs=require("node:fs");
   const app=fs.readFileSync(require.resolve("../src/app.js"),"utf8");
   const storage=new Map();
@@ -75,8 +75,9 @@ test("default stack shares widgets across screens while separate stacks retain t
   const contents=id=>Array.from(scope.readStackMembers(scope.stackMembersKey(id)),item=>item.id);
   add("x-stack","clock");add("x-stack","weather");add("x-stack","weather");add("stack-a","clock");
   assert.deepEqual(contents("x-stack"),["clock","weather"]);assert.deepEqual(contents("stack-a"),["clock"]);
-  scope.activeDockLayout={id:"work"};assert.deepEqual(contents("stack-a"),[]);assert.deepEqual(contents("x-stack"),["clock","weather"]);
-  scope.activeDockLayout=null;scope.dockLayoutsKey="screen1";assert.deepEqual(contents("x-stack"),["clock","weather"]);assert.deepEqual(contents("stack-a"),[]);
+  scope.activeDockLayout={id:"work"};assert.deepEqual(contents("stack-a"),[]);assert.deepEqual(contents("x-stack"),[]);
+  scope.activeDockLayout=null;scope.dockLayoutsKey="screen1";assert.deepEqual(contents("x-stack"),[]);assert.deepEqual(contents("stack-a"),[]);
+  add("x-stack","calendar");assert.deepEqual(contents("x-stack"),["calendar"]);
   scope.dockLayoutsKey="screen0";assert.deepEqual(contents("x-stack"),["clock","weather"]);
 });
 
@@ -89,4 +90,47 @@ test("shared clock and weather occupy both monitors while a moved widget stays o
     assert.equal(rail.positions.get("weather").x,i*800+80);
     assert.equal(rail.positions.get("apps").x,160);
   }
+});
+
+test("a wide leading widget stays aligned to the visible left edge",()=>{
+  const vm=require("node:vm"),fs=require("node:fs");
+  const app=fs.readFileSync(require.resolve("../src/app.js"),"utf8");
+  const style=()=>new Map();
+  const lane=()=>({clientWidth:100,append(tile){tile.parentNode=this;}});
+  const widget=width=>{
+    const properties=style();
+    return {offsetWidth:width,properties,style:{setProperty:(key,value)=>properties.set(key,value)}};
+  };
+  const first=widget(140),next=widget(40);
+  const scope={
+    dockFlow:{dock:{style:{setProperty(){}}},tiles:[first,next],compact:false},
+    dockFlowX:0,visualStack:null,
+    leftDockLane:lane(),rightDockLane:lane(),
+    getComputedStyle:()=>({columnGap:"8px"}),
+    launcherCutAt:()=>0,showLauncherContinuation(){},
+  };
+  vm.createContext(scope);
+  vm.runInContext(app.slice(app.indexOf("function drawDockFlow("),app.indexOf("const appOrderKey"))+
+    "\ndrawDockFlow();",scope);
+  assert.equal(first.parentNode,scope.leftDockLane);
+  assert.equal(first.properties.get("--dock-flow-x"),"0px");
+  assert.equal(next.parentNode,scope.rightDockLane);
+});
+
+test("macOS shows native Dock pins in order and keeps compatible SpanDock shortcuts",()=>{
+  const vm=require("node:vm"),fs=require("node:fs");
+  const app=fs.readFileSync(require.resolve("../src/app.js"),"utf8");
+  const start={name:"スタート",path:"dualdock:start"};
+  const defaults=[start,{name:"ファイル",path:"."}];
+  const chrome={name:"Chrome",path:"/Applications/Google Chrome.app"};
+  const finder={name:"Finder",path:"/System/Library/CoreServices/Finder.app"};
+  const custom={name:"Bookmark",path:"https://example.com/"};
+  const windows={name:"Windows Store",path:"shell:AppsFolder\\Microsoft.WindowsStore"};
+  const scope={
+    window:{},macDockApps:[finder,chrome],START_APP_PATH:start.path,DEFAULT_APPS:defaults,
+    getPinnedApps:()=>[...defaults,chrome,windows,custom],
+  };
+  vm.createContext(scope);
+  vm.runInContext(app.slice(app.indexOf("function getLauncherPins("),app.indexOf("function getApps(")),scope);
+  assert.deepEqual(Array.from(scope.getLauncherPins()),[start,finder,chrome,custom]);
 });

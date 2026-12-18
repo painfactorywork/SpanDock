@@ -1,5 +1,5 @@
-﻿const {test}=require('node:test');const assert=require('node:assert/strict');const fs=require('node:fs');const os=require('node:os');const path=require('node:path');const {spawnSync}=require('node:child_process');
-test('Claude bridge exports only explicit quota fields, without session data',()=>{
+const {test}=require('node:test');const assert=require('node:assert/strict');const fs=require('node:fs');const os=require('node:os');const path=require('node:path');const {spawnSync}=require('node:child_process');
+test('Claude bridge exports only explicit quota fields, without session data',{skip:process.platform!=='win32'},()=>{
  const directory=fs.mkdtempSync(path.join(os.tmpdir(),'dualdock-claude-bridge-'));
  try{
  const input={rate_limits:{five_hour:{used_percentage:23.5,resets_at:1800000000}},session_id:'PRIVATE_SESSION',transcript_path:'PRIVATE_PATH',secret:'PRIVATE_SECRET',context_window:{used_percentage:99}};

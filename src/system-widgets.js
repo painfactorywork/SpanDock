@@ -1,4 +1,4 @@
-﻿"use strict";
+"use strict";
 window.installSystemWidgets=function(ctx){
   const {invoke,widgetEnabled,scheduleWidget,openMiniBrowser,getSettings,applySettings,restorePinsFor}=ctx;
   const types=new Set(['sysproc','brightness','theme','desktop','media','audio','bluetooth']);
@@ -6,6 +6,11 @@ window.installSystemWidgets=function(ctx){
   let processes=null,audio=null,bluetooth=[],brightness=null;
   const media=new Map();
   const musicControls=new Map();
+  async function player(provider,action='read'){
+    if(!window.__DD_MACOS)return null;
+    try{return await invoke('mac_panel',{provider:provider||'all',action,target:null});}
+    catch{return null;}
+  }
   const musicSites={
     'x-youtube-music':'https://music.youtube.com/',
     'x-spotify':'https://open.spotify.com/',
@@ -110,7 +115,7 @@ window.installSystemWidgets=function(ctx){
     if(level)level.textContent=volume==null?'':volume+'%';
   }
   async function update(type,force=false){
-    const needed=enabled(type)||(widgetEnabled('w-quick')&&(type==='audio'||type==='bluetooth'));
+    const needed=enabled(type)||(widgetEnabled('w-quick')&&(type==='audio'||type==='bluetooth'&&(!window.__DD_MACOS||force)));
     if(!needed||busy.has(type)||(!force&&Date.now()-(last.get(type)||0)<2000))return;
     busy.add(type);last.set(type,Date.now());
     try{
@@ -126,7 +131,7 @@ window.installSystemWidgets=function(ctx){
         const providers=new Set(active.map(mediaProvider));
         for(const provider of providers){
           let snapshot;
-          try{snapshot=await invoke('get_media_snapshot',provider?{provider}:undefined);}
+          try{snapshot=await player(provider)||await invoke('get_media_snapshot',provider?{provider}:undefined);}
           catch{snapshot=null;}
           media.set(provider,snapshot);
           for(const r of active.filter(r=>mediaProvider(r)===provider)){
@@ -134,7 +139,7 @@ window.installSystemWidgets=function(ctx){
             const track=snapshot?(snapshot.title||'再生情報')+(!compact&&snapshot.artist?' · '+snapshot.artist:''):'';
             value(r.id,track?(provider?'':snapshot.playing?'▶ ':'Ⅱ ')+track:provider?'プレーヤーを開く':'再生中のメディアなし',
               snapshot?.duration>0?snapshot.position/snapshot.duration*100:null);
-            if(provider&&item(r.id)){
+            if((provider||window.__DD_MACOS)&&item(r.id)){
               item(r.id).title=track||r.title+'を開く';
               renderMusic(r,snapshot);
             }
@@ -153,35 +158,25 @@ window.installSystemWidgets=function(ctx){
   async function controlAudio(microphone,action){await invoke('audio_control',{microphone,action});await update('audio',true);}
   async function controlMedia(action,provider){
     provider=provider||media.get(null)?.source?.match(/^web:(.+)$/)?.[1];
-    await invoke('media_control',provider?{action,provider,source:media.get(provider)?.source||('web:'+provider)}:{action});
+    if(!await player(provider,action))await invoke('media_control',provider?{action,provider,source:media.get(provider)?.source||('web:'+provider)}:{action});
     await update('media',true);
   }
-  for (const [id,address] of Object.entries(musicSites)) {
-    const tile=item(id);
-    if(!tile)continue;
-    let timer,prepared=false;
-    tile.addEventListener('pointerenter',()=>{
-      if(prepared||media.get(id.slice(2)))return;
-      timer=setTimeout(()=>{
-        prepared=true;
-        invoke('open_mini_browser',{address,x:0,y:0,preload:true}).catch(()=>{prepared=false;});
-      },350);
-    });
-    tile.addEventListener('pointerleave',()=>clearTimeout(timer));
-  }
+  // Only explicit actions should create a media browser. Each hidden site holds a renderer.
   const openMusic=record=>openMiniBrowser(item(record.id),musicSites[record.id]);
   function openMusicPlayer(record){
-    const box=item(record.id).getBoundingClientRect();
+    const box=window.dockVisualRect?.(item(record.id))??item(record.id).getBoundingClientRect();
     return invoke('open_music_player',{provider:mediaProvider(record),x:box.left+box.width/2,y:box.top+box.height/2});
   }
-  const openSettings=page=>invoke('launch_app',{path:'ms-settings:'+page});
+  const openSettings=page=>window.__DD_MACOS
+    ? invoke('open_system_settings',{panel:page})
+    : invoke('launch_app',{path:'ms-settings:'+page});
   function audioItems(mic){
     const level=mic?audio?.microphone_volume:audio?.volume;
     const muted=mic?audio?.microphone_muted:audio?.muted;
     return [[(level==null?'':level+'% · ')+(muted?'ミュートを解除':'ミュート'),()=>controlAudio(mic,'mute')],
       ['音量 ＋1%',()=>controlAudio(mic,'up')],['音量 −1%',()=>controlAudio(mic,'down')]];
   }
-  async function quickMenu(id){
+  async function quickMenu(id,details){
     if(id==='sound'){
       await update('audio',true);
       return [...audioItems(false),['サウンド設定',()=>openSettings('sound')]];
@@ -201,27 +196,41 @@ window.installSystemWidgets=function(ctx){
     const items=[];
     let radio;
     try{radio=(await invoke('get_radio_snapshot'))[kind];}catch{}
-    if(radio!=null){
+    if(radio!=null&&(!window.__DD_MACOS||kind==="wifi")){
       items.push([name+' を'+(radio?'オフ':'オン')+'にする',async()=>{
-        await invoke('set_radio_enabled',{kind,enabled:!radio});
+        try{await invoke('set_radio_enabled',{kind,enabled:!radio});}
+        catch(error){
+          if(!window.__DD_MACOS)throw error;
+          return openSettings(id);
+        }
         if(kind==='bluetooth')await update('bluetooth',true);
       }]);
+    }
+    if(window.__DD_MACOS&&details){
+      if(kind==="bluetooth"||radio!==false)items.push([
+        kind==="wifi"?"周辺のWi-Fiネットワークを表示":"接続機器のバッテリーを表示",details
+      ]);
+      return [...items,[name+"設定",()=>openSettings(id)]];
     }
     if(kind==='wifi'&&radio!==false){
       try{
         const networks=await invoke('list_wifi_networks');
-        if(!networks.length)items.push(['周辺のSSIDが見つかりません',()=>openSettings('network-wifi')]);
+        if(!networks.length)items.push([window.__DD_MACOS?'SSIDを取得できません。位置情報の許可を確認':'周辺のSSIDが見つかりません',()=>openSettings('network-wifi')]);
         for(const network of networks){
           const detail=network.connected?'接続中':network.can_connect?network.signal+'%':'システム設定で接続';
           items.push([network.name+' · '+detail,()=>{
             if(network.connected)return;
-            return network.can_connect?invoke('connect_wifi_network',{id:network.id}):openSettings('network-wifi');
+            return network.can_connect?invoke('connect_wifi_network',{id:network.id,passwordRequired:network.password_required===true}):openSettings('network-wifi');
           }]);
         }
       }catch(error){items.push([String(error),()=>openSettings('network-wifi')]);}
     }
     if(kind==='bluetooth'){
-      await update('bluetooth',true);
+      if(window.__DD_MACOS){
+        try{renderBluetooth(await invoke('get_bluetooth_devices'));}
+        catch(error){renderBluetooth([]);items.push([String(error),()=>openSettings('bluetooth')]);}
+        if(!bluetooth.length&&!items.length)items.push(['電池情報に対応する接続機器がありません',()=>openSettings('bluetooth')]);
+      }else await update('bluetooth',true);
       for(const device of bluetooth.slice(0,12)){
         items.push([device.name.slice(0,80)+' · '+batteryText(device),()=>openSettings('bluetooth')]);
       }
@@ -281,7 +290,7 @@ window.installSystemWidgets=function(ctx){
     if(record?.type==='media'){
       const provider=mediaProvider(record);
       return async ()=>{
-        if(provider)return media.get(provider)?controlMedia('toggle',provider):openMusic(record);
+        if(provider)return media.get(provider)?.controls?.toggle?controlMedia('toggle',provider):openMusic(record);
         const current=await invoke('get_media_snapshot');
         const address=musicSites['x-'+(current?.source||'').replace(/^web:/,'')];
         if(current?.playing&&address)return openMiniBrowser(item(record.id),address);
@@ -304,15 +313,15 @@ window.installSystemWidgets=function(ctx){
       if(provider)items.push([record.title+'をミニブラウザーで開く',()=>openMusic(record)]);
     }
     if(record.type==='bluetooth'){
-      for(const d of bluetooth)items.push([d.name+' · '+(d.battery==null?'残量取得不可':d.battery+'%'),()=>invoke('launch_app',{path:'ms-settings:bluetooth'})]);
-      items.push(['Bluetooth設定',()=>invoke('launch_app',{path:'ms-settings:bluetooth'})]);
+      for(const d of bluetooth)items.push([d.name+' · '+(d.battery==null?'残量取得不可':d.battery+'%'),()=>openSettings('bluetooth')]);
+      items.push(['Bluetooth設定',()=>openSettings('bluetooth')]);
     }
     if(record.type==='brightness')items.push(['明るくする ＋10%',async()=>{if(brightness==null)await update('brightness',true);if(brightness==null)throw Error('この画面は明るさ調整に未対応です');await invoke('set_brightness',{value:Math.min(100,brightness+10)});await update('brightness',true);}],['暗くする −10%',async()=>{if(brightness==null)await update('brightness',true);if(brightness==null)throw Error('この画面は明るさ調整に未対応です');await invoke('set_brightness',{value:Math.max(0,brightness-10)});await update('brightness',true);}],['画面設定',()=>invoke('launch_app',{path:'ms-settings:display'})]);
     if(record.type==='theme')items.push(['SpanDockのライト／ダークを切り替え',toggleTheme]);
     if(record.type==='desktop')items.push(['デスクトップを表示／元に戻す',()=>invoke('show_desktop')]);
     items.push(['情報を更新',()=>update(record.type,true)]);return items;
   }
-  for(const r of records){const period=r.type==='bluetooth'||r.type==='brightness'?60000:r.type==='sysproc'||r.type==='audio'||r.type==='media'?5000:30000;scheduleWidget(r.id,()=>update(r.type),period);}
+  for(const r of records){const period=r.type==='bluetooth'||r.type==='brightness'?60000:r.type==='sysproc'||r.type==='audio'||r.type==='media'?2500:30000;scheduleWidget(r.id,()=>update(r.type),period);}
   scheduleWidget('w-quick',()=>update('audio'),5000);
   scheduleWidget('w-quick',()=>update('bluetooth'),60000);
   bindVolumeWheel(quick('sound'),false);

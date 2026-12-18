@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>SpanDock メニュー</title>
   <link rel="stylesheet" href="menu.css">
+<script src="locale.js"></script>
 </head>
 <body>
   <main role="menu" aria-label="SpanDock">
@@ -17,6 +18,7 @@
     </div>
     <div class="insert-actions">
       <button role="menuitem" data-insert="widget">ここにウィジェットを追加</button>
+      <button role="menuitem" data-insert="stack">新しいスタックを追加</button>
       <button role="menuitem" data-insert="app">ここにアプリアイコンを追加</button>
     </div>
     <section class="dock-gap">
@@ -26,7 +28,7 @@
     <div class="dock-actions" role="group" aria-label="ドックの操作">
       <button role="menuitem" id="dock-switch" type="button">ドックを切り替え</button>
       <button role="menuitem" data-command="reload_docks"><span aria-hidden="true">↻</span>再読み込み</button>
-      <button role="menuitem" class="quit" data-command="quit_app"><span aria-hidden="true">⏻</span>Windowsタスクバーを表示して終了</button>
+      <button role="menuitem" class="quit" data-command="quit_app"><span aria-hidden="true">⏻</span>SpanDock を終了</button>
     </div>
     <p id="error" role="alert"></p>
   </main>

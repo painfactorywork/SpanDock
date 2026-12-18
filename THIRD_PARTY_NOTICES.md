@@ -12,3 +12,10 @@ SpanDock uses the publishers' App Store artwork to identify the services represe
 
 - [X](https://apps.apple.com/jp/app/id333903271), [YouTube](https://apps.apple.com/jp/app/id544007664), [Instagram](https://apps.apple.com/jp/app/id389801252), [TikTok](https://apps.apple.com/jp/app/id1235601864), [WhatsApp](https://apps.apple.com/jp/app/id310633997)
 - [Netflix](https://apps.apple.com/jp/app/id363590051), [Prime Video](https://apps.apple.com/jp/app/id545519333), [Disney+](https://apps.apple.com/jp/app/id1446075923), [Hulu](https://apps.apple.com/jp/app/id549416492), [U-NEXT](https://apps.apple.com/jp/app/id882477693)
+
+## Chromium media windows
+
+The Windows and macOS media packages use Castlabs Electron for Content Security 45.5.0. The installed Chromium runtime includes the upstream license texts. The runtime obtains Google's Widevine content decryption module when needed.
+
+- [Castlabs Electron for Content Security](https://github.com/castlabs/electron-releases)
+- [Google Widevine](https://developers.google.com/widevine)

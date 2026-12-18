@@ -1,6 +1,6 @@
 const {test}=require("node:test");
 const assert=require("node:assert/strict");
-const {read,append,defaultKey,membersKey,rename}=require("../src/stack-store");
+const {read,append,remove,membersKey,rename}=require("../src/stack-store");
 
 function makeStorage(initial={}){
   const items=new Map(Object.entries(initial));
@@ -16,66 +16,69 @@ const clock={kind:"widget",id:"w-clock",name:"時計"};
 const globe={kind:"widget",id:"w-world",name:"世界時計"};
 const app={kind:"app",id:"player",name:"音楽"};
 
-test("default stack merges existing main and secondary items without duplicating them",()=>{
+const main="spandock.docks.v1.0.stack.default";
+const sub="spandock.docks.v1.1.stack.default";
+const shared="spandock.stack.shared-default.v2";
+
+test("keeps the previous main and secondary stacks separate",()=>{
   const storage=makeStorage({
-    "spandock.docks.v1.0.stack.default":JSON.stringify([clock,app]),
-    "spandock.docks.v1.1.stack.default":JSON.stringify([clock,globe]),
-    "spandock.docks.v1.1.stack.default.stack-abc":JSON.stringify([{kind:"widget",id:"x-calc"}]),
-    "spandock.docks.v1.2.stack.default":"corrupt",
+    [main]:JSON.stringify([clock,app]),
+    [sub]:JSON.stringify([clock,globe]),
+    [shared]:JSON.stringify([clock,app,globe]),
   });
-  const mainKey=defaultKey(storage);
-  const secondaryKey=defaultKey(storage);
-  assert.equal(mainKey,secondaryKey);
-  assert.deepEqual(read(storage,mainKey),[clock,app,globe]);
-  const weather={kind:"widget",id:"w-weather",name:"天気"};
-  assert.equal(append(storage,secondaryKey,weather),true);
-  assert.deepEqual(read(storage,mainKey),[clock,app,globe,weather]);
-  assert.equal(append(storage,mainKey,weather),false);
+  const mainKey=membersKey(storage,main,true);
+  const secondaryKey=membersKey(storage,sub,true);
+  assert.equal(mainKey,main);
+  assert.equal(secondaryKey,sub);
+  assert.equal(append(storage,secondaryKey,app),true);
+  assert.deepEqual(read(storage,mainKey),[clock,app]);
+  assert.deepEqual(read(storage,secondaryKey),[clock,globe,app]);
 });
 
-test("an emptied shared stack does not restore migrated members again",()=>{
-  const storage=makeStorage({"spandock.docks.v1.0.stack.default":JSON.stringify([clock])});
-  storage.setItem(defaultKey(storage),"[]");
-  assert.deepEqual(read(storage,defaultKey(storage)),[]);
+test("copies a shared stack independently when screen-specific data is missing",()=>{
+  const storage=makeStorage({[shared]:JSON.stringify([clock])});
+  const mainKey=membersKey(storage,main,true);
+  const secondaryKey=membersKey(storage,sub,true);
+  append(storage,mainKey,app);
+  assert.deepEqual(read(storage,mainKey),[clock,app]);
+  assert.deepEqual(read(storage,secondaryKey),[clock]);
+  assert.deepEqual(read(storage,shared),[clock]);
 });
 
-test("shared stack also brings in members saved under custom dock layouts",()=>{
-  const storage=makeStorage({
-    "spandock.stack.shared-default.v1":JSON.stringify([clock]),
-    "spandock.docks.v1.0.stack.default":JSON.stringify([app]),
-    "spandock.docks.v1.1":JSON.stringify({layouts:[{id:"work"},{id:"editing"}]}),
-    "spandock.docks.v1.1.stack.work":JSON.stringify([clock,globe]),
-    "spandock.docks.v1.1.stack.editing.stack-abc":JSON.stringify([app]),
-  });
-  assert.deepEqual(read(storage,defaultKey(storage)),[clock,globe]);
+test("does not refill an emptied screen stack from the shared stack",()=>{
+  const storage=makeStorage({[shared]:JSON.stringify([clock]),[sub]:"[]"});
+  assert.deepEqual(read(storage,membersKey(storage,sub,true)),[]);
+});
+
+test("removing a member preserves later additions and other stacks",()=>{
+  const sameIdApp={kind:"app",id:clock.id,name:"別の項目"};
+  const storage=makeStorage({[main]:JSON.stringify([clock,sameIdApp]),[sub]:JSON.stringify([clock])});
+  append(storage,main,globe);
+  assert.equal(remove(storage,main,{...clock,name:"以前の名前"}),true);
+  assert.deepEqual(read(storage,main),[sameIdApp,globe]);
+  assert.deepEqual(read(storage,sub),[clock]);
+  assert.equal(remove(storage,main,clock),false);
 });
 
 test("named stacks keep distinct content and names even if the display labels match",()=>{
-  const main="spandock.docks.v1.0.stack.default";
-  const sub="spandock.docks.v1.1.stack.default";
   const storage=makeStorage({
     [main]:JSON.stringify([clock]),
     [main+".name"]:"仕事",
-    [sub]:JSON.stringify([globe]),
     [sub+".name"]:"仕事",
+    [shared]:JSON.stringify([app]),
   });
-  assert.equal(membersKey(storage,main,true),main);
-  assert.equal(membersKey(storage,sub,true),sub);
-  assert.deepEqual(read(storage,main),[clock]);
-  assert.deepEqual(read(storage,sub),[globe]);
-  assert.deepEqual(read(storage,defaultKey(storage)),[]);
+  assert.deepEqual(read(storage,membersKey(storage,main,true)),[clock]);
+  assert.deepEqual(read(storage,membersKey(storage,sub,true)),[]);
 });
 
-test("renaming an unnamed stack preserves its current items and creates an independent copy",()=>{
-  const main="spandock.docks.v1.0.stack.default";
-  const sub="spandock.docks.v1.1.stack.default";
-  const storage=makeStorage({[main]:JSON.stringify([clock])});
-  const shared=membersKey(storage,main,true);
+test("renaming a migrated stack retains its members without affecting other layouts",()=>{
+  const legacy="spandock.stack.shared-default.v1";
+  const custom="spandock.docks.v1.1.stack.work";
+  const storage=makeStorage({[legacy]:JSON.stringify([clock]),[custom]:JSON.stringify([globe])});
   rename(storage,main,"仕事",true);
   assert.equal(storage.getItem(main+".name"),"仕事");
-  assert.equal(membersKey(storage,main,true),main);
-  assert.equal(membersKey(storage,sub,true),shared);
   append(storage,main,app);
   assert.deepEqual(read(storage,main),[clock,app]);
-  assert.deepEqual(read(storage,shared),[clock]);
+  assert.deepEqual(read(storage,membersKey(storage,custom,true)),[globe]);
+  assert.deepEqual(read(storage,legacy),[clock]);
 });

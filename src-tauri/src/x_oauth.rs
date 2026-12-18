@@ -14,7 +14,7 @@ const PROFILE_URL: &str = "https://api.x.com/2/users/me?user.fields=public_metri
 #[tauri::command]
 pub async fn copy_x_callback(window: tauri::WebviewWindow) -> Result<(), String> {
     if window.label() != "sns-x" { return Err("Xの認証画面からコピーしてください。".into()); }
-    #[cfg(target_os = "linux")]
+    #[cfg(not(windows))]
     return Err("表示されたコールバックURLを選択してコピーしてください。".into());
     #[cfg(windows)]
     tauri::async_runtime::spawn_blocking(|| {

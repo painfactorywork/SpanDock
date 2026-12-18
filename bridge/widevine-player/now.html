@@ -1,0 +1,42 @@
+<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none';img-src data:;style-src 'unsafe-inline';script-src 'unsafe-inline'">
+<style>
+body[data-widget-surface] { --widget-bg:#1c1c22; }
+body[data-widget-surface="white"] { --widget-bg:#f8f8fa; }
+body[data-widget-surface="glass"] { --widget-bg:#596579; }
+body[data-widget-surface="ios"] { --widget-bg:#393f4c; }
+body[data-widget-surface="midnight"] { --widget-bg:#0f1427; }
+body[data-widget-surface="matte"] { --widget-bg:#17181b; }
+body[data-widget-surface="frost"] { --widget-bg:#dbe7f3; }
+body[data-widget-surface="slate"] { --widget-bg:#343c49; }
+body[data-widget-surface="ocean"] { --widget-bg:#1b575e; }
+body[data-widget-surface="sunset"] { --widget-bg:#6f3d35; }
+body[data-widget-surface="clear"] { --widget-bg:#151922; }
+
+*{box-sizing:border-box}
+html{background:transparent}
+body{--widget-opacity:25%;--accent:#91afff;--line:#ffffff19;--hover:#ffffff19;--muted:#c1c9da;color:#edf0f7;background:color-mix(in srgb,var(--widget-bg) var(--widget-opacity),transparent);border:1px solid var(--line);border-radius:14px;height:100vh;margin:0;overflow:hidden;font:13px system-ui;user-select:none;-webkit-app-region:drag}
+body.light{color:#262d3b;--accent:#486cc4;--hover:#24437d16;--line:#1e31551a;--muted:#475c73}
+header{height:38px;display:grid;place-items:center;font-size:12px;font-weight:600;letter-spacing:.02em}
+main{display:flex;gap:16px;align-items:center;padding:4px 16px 12px}
+aside{flex:none;width:101px;height:101px;background:var(--hover) center/cover;border-radius:10px;display:grid;place-items:center;font-size:30px}
+section{flex:1;min-width:0}b,span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}b{font-size:15px}span{color:var(--muted);margin:4px 0}
+progress{height:6px;width:100%;accent-color:var(--accent)}
+button{border:0;color:inherit;background:transparent;border-radius:5px;font:12px system-ui;cursor:pointer;-webkit-app-region:no-drag}
+button:enabled:hover{background:var(--hover)}button:disabled{opacity:.3;cursor:default}button:focus-visible{outline:1px solid var(--accent)}
+nav{display:flex;gap:5px;margin-top:6px}nav button{width:34px;height:26px}#toggle{color:var(--accent);background:var(--hover)}
+footer{border-top:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;padding:9px 12px}footer button{font-size:11px;padding:6px 9px;border-radius:6px;background:#ffffff0c}
+body{transition:background-color .18s ease,border-color .18s ease}body.selected{background-color:color-mix(in srgb,var(--widget-bg) max(54%,var(--widget-opacity)),transparent);border-color:#ffffff38}
+</style><body data-widget-surface="glass"><header>ミニプレイヤー</header>
+<main><aside>♫</aside><section><b>再生中の曲はありません</b><span>サービスを選択</span><progress value="0"></progress><nav><button id="previous">⏮</button> <button id="toggle">▶</button> <button id="next">⏭</button></nav></section></main>
+<footer><button id="youtube-music">YouTube Music</button><button id="spotify">Spotify</button><button id="apple-music">Apple Music</button><button id="amazon-music">Amazon</button></footer>
+<script>
+function theme(surface,opacity,light){document.body.dataset.widgetSurface=surface;document.body.style.setProperty('--widget-opacity',opacity+'%');document.body.classList.toggle('light',light)}
+const q=s=>document.querySelector(s)
+for(const e of document.querySelectorAll('button'))e.onclick=()=>window.open('music://'+e.id+'/')
+function draw([title,artist,playing,t,d,pic,c,p]){
+ q('b').textContent=title||'再生中の曲はありません';q('span').textContent=artist||(title?'':'サービスを選択')
+ if(pic!==null){q('aside').style.backgroundImage=pic?'url('+pic+')':'none';q('aside').textContent=pic?'':'♫'}
+ q('progress').value=d?t/d:0;q('#toggle').textContent=playing?'Ⅱ':'▶'
+ for(const e of document.querySelectorAll('nav button'))e.disabled=!c?.[e.id]
+}
+</script>

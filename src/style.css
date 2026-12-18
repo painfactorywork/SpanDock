@@ -193,8 +193,12 @@ body.widget-frames-off :is(#dock,.dock-lane,.dock-center) > .widget:not(.launche
 
 /* System */
 #w-sys {
-  flex-direction: row;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 126px)) minmax(0, 96px);
   gap: 14px;
+}
+#w-sys > .stat {
+  min-width: 0;
 }
 .stat {
   display: flex;
@@ -225,16 +229,15 @@ body.widget-frames-off :is(#dock,.dock-lane,.dock-center) > .widget:not(.launche
   font-size: 11px;
   color: var(--fg);
   font-variant-numeric: tabular-nums;
-  min-width: 34px;
+  flex: 0 0 34px;
 }
 .stat.net {
-  flex: 0 0 96px;
-  min-width: 0;
   flex-direction: column;
   align-items: flex-start;
   gap: 2px;
 }
 .stat.net .stat-val {
+  flex: none;
   width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -553,7 +556,7 @@ body.widget-frames-off :is(#dock,.dock-lane,.dock-center) > .widget:not(.launche
   font-family: inherit;
   cursor: pointer;
   transform-origin: bottom center;
-  transition: transform 0.14s ease-out;
+  transition: transform 155ms cubic-bezier(.22,.75,.28,1);
   transform: translateX(var(--app-offset, 0px)) scale(var(--app-scale, 1));
 }
 .app:hover {
@@ -606,9 +609,10 @@ body.edge-top .dock-center > #dock-menu-button { position:relative; inset:auto; 
 #dock-layout-button { right:39px; }
 :is(#dock-menu-button,#dock-layout-button):is(:hover,:focus-visible) { background:var(--bg-hover); }
 body.edge-top :is(#dock-menu-button,#dock-layout-button) { top:max(0px,calc((var(--base-height,56px) - 30px) / 2)); bottom:auto; }
-:is(#dock,.dock-lane,.dock-center) > .widget, :is(#dock,.dock-lane,.dock-center) > .divider, #dock-menu-button { transition:transform .14s ease-out,background .15s ease; }
+:is(#dock,.dock-lane,.dock-center) > .widget, :is(#dock,.dock-lane,.dock-center) > .divider, #dock-menu-button { transition:transform 155ms cubic-bezier(.22,.75,.28,1),background .15s ease; }
 .dock-hover-shifted { transform:translateX(var(--widget-offset,0px)); }
 .apps.launcher-magnifying { clip-path:inset(0); }
+.apps.launcher-magnifying > .app {transition:transform 85ms cubic-bezier(.18,.7,.32,1);}
 .apps.launcher-edge-fit > .app { transition:none; }
 #dock.dock-hover-reset :is(.app,.widget,.divider) { transition:none; }
 .dock-hover-active {
@@ -627,14 +631,15 @@ body.secondary-display #w-tray,body.secondary-display #w-clock { flex-shrink:0; 
 body.secondary-display #w-tray { margin-left: 12px; }
 .tray-icon { background:transparent; color:inherit; border:0; border-radius:5px; height:28px; min-width:28px; display:grid; place-items:center; cursor:pointer; font:inherit; }
 .tray-icon:hover,.tray-icon:focus-visible { background:var(--bg-hover); }
-#tray-inline { display:flex; gap:2px; max-width:50vw; overflow:hidden; }
-#tray-inline .tray-icon { flex:none; min-width:calc(var(--tray-icon,18px) + 6px); height:calc(var(--tray-icon,18px) + 6px); }
-#tray-inline img { width:var(--tray-icon,18px); height:var(--tray-icon,18px); object-fit:contain; pointer-events:none; }
+.tray-inline { display:flex; flex-flow:row nowrap; gap:2px; max-width:50vw; overflow:hidden; }
+.tray-inline .tray-icon { flex:none; min-width:calc(var(--tray-icon,18px) + 6px); height:calc(var(--tray-icon,18px) + 6px); }
+.tray-inline img { width:var(--tray-icon,18px); height:var(--tray-icon,18px); object-fit:contain; pointer-events:none; }
 .launcher-image { width:75%; height:75%; object-fit:contain; pointer-events:none; }
 .launcher-placeholder { width:62%; height:62%; display:grid; place-items:center; font-size:13px; font-weight:700; pointer-events:none; }
 .app { --app-scale:1; }
 /* The dock window and its baseline stay fixed during magnification. */
 .extra-widget { flex-direction:column; justify-content:center; align-items:flex-start; min-width:82px; padding:5px 10px; border-radius:10px; gap:2px; }
+#x-ugreen-nas { min-width:0; }
 .extra-label { font-size:9px; color:var(--fg-muted); }
 .video-service-tile { white-space:nowrap; }
 .video-service-tile .extra-label { font-size:11px; font-weight:650; color:var(--fg); }
@@ -770,6 +775,7 @@ body[data-surface="glass"] .divider, body[data-surface="ios"] .divider { width: 
 #x-top-cpu .extra-value, #x-top-ram .extra-value { max-width: 100%; }
 :is(#dock,.dock-lane,.dock-center) > .widget[aria-haspopup="menu"]{cursor:pointer}
 .start-logo{width:70%;height:70%;fill:#55a7ff;pointer-events:none}
+.start-logo-macos{display:block;width:70%;height:70%;fill:currentColor;pointer-events:none}
 /* The native window provides transparent headroom; only this strip is painted. */
 #dock,body.floating #dock{position:relative;align-items:flex-end;background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none;border:0;box-shadow:none;isolation:isolate}
 body.edge-top:not(.floating) #dock{border:0}
@@ -1054,3 +1060,67 @@ body.light :is(.visual-stack-title,.visual-stack-empty) {text-shadow:0 1px 2px #
   cursor:pointer;
 }
 .widget.stack-placeholder {pointer-events:none}
+
+
+/* Keep WebKit from scaling a cached launcher or widget layer during macOS magnification. */
+body.macos-dock .dock-extension-rail { will-change:auto; }
+body.macos-dock :is(.app,.dock-hover-active,.dock-hover-shifted),
+body.macos-dock :is(#dock,.dock-lane,.dock-center) > :is(.widget,.divider),
+body.macos-dock #dock-menu-button,
+body.macos-dock .visual-stack .stack-entry > :is(section.widget,.app,#w-apps) {
+  transition-property:background;
+}
+@supports (zoom:1.5) {
+  /* Let WebKit lay out glyphs and vector icons at their displayed size. */
+  body.macos-dock .dock-hover-layout {
+    zoom:var(--widget-scale);
+    min-inline-size:var(--widget-width) !important;
+    max-inline-size:var(--widget-width) !important;
+    block-size:var(--widget-height) !important;
+    margin:var(--widget-margins) !important;
+    transform:translate(var(--widget-x,0px),var(--widget-y,0px)) !important;
+    transition-property:background;
+  }
+  body.macos-dock .visual-stack .stack-entry > :is(section.widget,#w-apps) {
+    --stack-render-scale:var(--stack-fit,1);
+    zoom:var(--stack-render-scale);
+    transform:translate(-50%,-50%);
+  }
+  body.macos-dock .visual-stack .stack-entry:is(:hover,:focus-within) > :is(section.widget,#w-apps) {
+    --stack-render-scale:calc(var(--stack-fit,1) * var(--stack-zoom,1));
+    transform:translate(calc(-50% + var(--stack-x,0px) / var(--stack-render-scale)),
+      calc(-50% + var(--stack-y,0px) / var(--stack-render-scale)));
+  }
+}
+
+
+body.macos-dock:not(.secondary-display) #dock.has-center-pin {
+  --lane-start-inset:var(--pad-left,14px);
+  padding-inline-start:var(--lane-start-inset);
+}
+body.macos-dock:not(.secondary-display)[data-surface="glass"] #dock.has-center-pin {
+  --lane-start-inset:max(9px,var(--pad-left,14px));
+}
+body.macos-dock:not(.secondary-display) #dock.has-center-pin .dock-lane-start {
+  flex-basis:calc(var(--lane-inset) - var(--lane-start-inset));
+}
+body.macos-dock:not(.secondary-display) #dock.has-center-pin .dock-lane {
+  overflow:hidden;
+}
+body.macos-dock:not(.secondary-display)[data-surface="glass"]:not([data-widget-surface])
+  .dock-lane-start > :nth-child(1 of section.widget:not([hidden])):not(.launcher) {
+  background-color:color-mix(in srgb,var(--fg) 11%,transparent);
+  border-color:var(--hairline);
+}
+body.macos-dock .dock-lane-start > #w-sys {
+  gap:clamp(4px,1vw,14px);
+}
+body.macos-dock .dock-lane-start > #w-sys .bar {
+  min-width:0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #dock :is(.app,.widget,.divider,#dock-menu-button),.visual-stack .stack-entry > * {
+    transition: none !important;
+  }
+}

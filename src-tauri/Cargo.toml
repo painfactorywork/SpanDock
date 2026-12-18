@@ -1,6 +1,6 @@
 [package]
 name = "dualdock"
-version = "0.2.98"
+version = "0.31.2"
 description = "A multi-monitor desktop dock"
 edition = "2021"
 rust-version = "1.77"
@@ -12,7 +12,7 @@ custom-protocol = ["tauri/custom-protocol"]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-tauri = { version = "2", features = ["tray-icon", "image-png"] }
+tauri = { version = "2", features = ["tray-icon", "image-png", "macos-private-api"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sysinfo = "=0.32.1"
@@ -21,6 +21,12 @@ tauri-plugin-autostart = "2"
 tauri-plugin-updater = "2"
 base64 = "0.22"
 tokio = { version = "1", features = ["rt", "sync", "macros", "time"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+chrono = "0.4"
+tauri = { version = "2", features = [] }
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSWorkspace", "NSRunningApplication", "NSImage", "NSImageRep", "NSBitmapImageRep"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSArray", "NSEnumerator", "NSString", "NSURL", "NSData", "NSDictionary"] }
 
 # Windows-only: used for the taskbar-style AppBar space reservation.
 # Pinned to the same `windows` version Tauri uses so HWND types match.

@@ -55,6 +55,7 @@ test('music widgets send controls only to their own service', async () => {
  };
  vm.runInNewContext(fs.readFileSync(require.resolve('../src/system-widgets.js'),'utf8'), {window,document,
   setTimeout(fn){pendingHover=fn;return 1;},clearTimeout(){pendingHover=null;}});
+ const scheduled=[];
  let pendingHover=null;
  const widgets = window.installSystemWidgets({
   invoke: async (name, args) => {
@@ -66,7 +67,7 @@ test('music widgets send controls only to their own service', async () => {
    return null;
   },
   widgetEnabled: id => values.has(id),
-  scheduleWidget(){},
+  scheduleWidget(id,run){if(values.has(id))scheduled.push(run);},
   openMiniBrowser: (tile,address) => calls.push(['open_mini_browser',{tile,address}]),
  });
  await new Promise(setImmediate);
@@ -86,19 +87,13 @@ test('music widgets send controls only to their own service', async () => {
   assert.ok(calls.some(([name,args]) => name === 'media_control' && args.provider === service && args.action === 'stop'));
  }
  assert.match(values.get('x-amazon-music').textContent, /プレーヤーを開く/);
- const amazon = tiles.get('x-amazon-music').handlers;
- amazon.pointerenter();
- amazon.pointerleave();
- assert.equal(pendingHover,null);
- tiles.get('x-spotify').handlers.pointerenter();
- assert.equal(pendingHover,null);
- amazon.pointerenter();
- pendingHover();
- pendingHover=null;
- amazon.pointerenter();
- assert.equal(pendingHover,null);
- assert.deepEqual(calls.filter(([name,args])=>name==='open_mini_browser' && args.preload).map(([,args])=>args.address),['https://music.amazon.co.jp/']);
+ for(const run of scheduled)await run();
+ for(const tile of tiles.values()) {
+  tile.handlers.pointerenter?.();
+  assert.equal(pendingHover,null);
+ }
+ assert.ok(!calls.some(([name])=>name==='open_mini_browser'));
  await widgets.primary(records[3])();
- assert.ok(calls.some(([name,args]) => name === 'open_mini_browser' && args.address === 'https://music.amazon.co.jp/'));
+ assert.ok(calls.some(([name,args]) => name === 'open_mini_browser' && !args.preload && args.address === 'https://music.amazon.co.jp/'));
  assert.ok(!calls.some(([name,args]) => name === 'media_control' && args.provider === 'amazon-music'));
 });

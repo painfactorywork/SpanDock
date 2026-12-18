@@ -346,7 +346,9 @@ pub async fn cloud_drive_client(window: tauri::WebviewWindow, provider: String) 
 
 #[tauri::command]
 pub async fn list_start_menu_apps(window: tauri::WebviewWindow) -> Result<Vec<LocalEntry>, String> {
-    if window.label() != "launcher-search" { return Err("検索画面から実行してください".into()); }
+    if !matches!(window.label(), "launcher-search" | "start-menu") {
+        return Err("スタートまたは検索画面から実行してください".into());
+    }
     let app=window.app_handle().clone();
     tauri::async_runtime::spawn_blocking(move || {
         let mut items: Vec<_> = start_menu_shortcuts(&app).into_iter().filter_map(|shortcut| {

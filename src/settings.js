@@ -4,6 +4,7 @@ const TAURI = window.__TAURI__ || {};
 const invoke = TAURI.core ? TAURI.core.invoke : async () => ({});
 let widgetLayout = window.__DD_SETTINGS_LAYOUT ?? null;
 let widgetPicker = window.__DD_WIDGET_PICKER ?? null;
+const nativeDockSetting = window.__DD_MACOS ? "hide_macos_dock" : "hide_taskbar";
 
 function readWidgetLayout() {
   if (!widgetLayout) return null;
@@ -42,6 +43,8 @@ const DEFAULTS = {
   hidden_widgets: [],
   enabled_extras: [],
   hide_taskbar: true,
+  video_gpu: "auto",
+  hide_macos_dock: false,
   widget_order: [],
   height: 56,
   margin: 0,
@@ -159,7 +162,7 @@ function render() {
   document.getElementById("running-indicator").setAttribute("aria-pressed",String(cfg.running_indicator));
   document.getElementById("window-previews").setAttribute("aria-pressed",String(cfg.window_previews));
   document.getElementById("hover-magnify").setAttribute("aria-pressed",String(cfg.hover_magnify));
-  document.getElementById("hide-taskbar").setAttribute("aria-pressed", String(cfg.hide_taskbar));
+  document.getElementById("hide-taskbar").setAttribute("aria-pressed", String(cfg[nativeDockSetting]));
   document.getElementById("center-pin-magnify").setAttribute("aria-pressed",String(cfg.center_pin_magnify));
   document.getElementById("center_pin_scale").disabled=!cfg.center_pin_magnify;
   document.body.dataset.surface = cfg.surface;
@@ -173,7 +176,8 @@ function render() {
     const el = document.getElementById(key);
     el.value = cfg[key] ?? -1;
     const label=cfg[key] == null ? "自動" : cfg[key] + SLIDERS[key][0];
-    document.getElementById(key + "-out").textContent = label;
+    if(key==="icon_size")document.getElementById("icon_size_px").value=el.value;
+    else document.getElementById(key + "-out").textContent = label;
     if(key==="corner_radius")el.setAttribute("aria-valuetext",label);
   }
 
@@ -213,7 +217,7 @@ function bind() {
   document.getElementById("hover-magnify").addEventListener("click",()=>{cfg.hover_magnify=!cfg.hover_magnify;render();send(false);});
   document.getElementById("center-pin-magnify").addEventListener("click",()=>{cfg.center_pin_magnify=!cfg.center_pin_magnify;render();send(false);});
   document.getElementById("hide-taskbar").addEventListener("click", () => {
-    cfg.hide_taskbar = !cfg.hide_taskbar;render();send(false);
+    cfg[nativeDockSetting] = !cfg[nativeDockSetting];render();send(false);
   });
   // sliders: live preview for look, apply geometry when released
   for (const key of Object.keys(SLIDERS)) {
@@ -230,7 +234,22 @@ function bind() {
       send(false);
     });
   }
+  const iconSizeInput=document.getElementById("icon_size_px");
+  iconSizeInput.addEventListener("change",()=>{
+    const value=iconSizeInput.valueAsNumber;
+    if(!Number.isFinite(value)){
+      iconSizeInput.value=cfg.icon_size;
+      return;
+    }
+    cfg.icon_size=Math.max(Number(iconSizeInput.min),Math.min(Number(iconSizeInput.max),Math.round(value)));
+    render();
+    send(false);
+  });
+  iconSizeInput.addEventListener("keydown",event=>{
+    if(event.key==="Enter")iconSizeInput.blur();
+  });
 
+  document.getElementById("video-rendering").hidden=!!(window.__DD_MACOS||window.__DD_LINUX);
   // segmented buttons
   document.querySelectorAll(".seg").forEach((seg) => {
     const key = seg.getAttribute("data-key");
@@ -361,6 +380,19 @@ function hidePopover() {
 }
 
 async function init() {
+  if(window.__DD_MACOS){
+    const hideDock = document.getElementById("hide-taskbar");
+    const hideLabel = "起動中はMac標準のDockを自動的に隠す";
+    hideDock.closest(".row").querySelector(".name").textContent = hideLabel;
+    hideDock.setAttribute("aria-label", hideLabel);
+    const autostart = document.getElementById("autostart");
+    autostart.closest(".row").querySelector(".name").textContent = "Macへのログイン時に自動起動";
+    autostart.setAttribute("aria-label", "Macへのログイン時に自動起動");
+    for(const id of ["reserve-dock-space"]){
+      const control=document.getElementById(id);
+      if(control)control.disabled=true;
+    }
+  }
   bind();
   bindMenu();
   bindSettingsSearch();
@@ -557,7 +589,7 @@ function widgetPickerCard(item, picker, selected) {
   const card = document.createElement("button");
   card.type = "button";
   card.className = "widget-card widget-picker-card";
-  card.setAttribute("aria-label", title + "を追加");
+  card.setAttribute("aria-label", title + (selected ? "をスタックから外す" : "を追加"));
   const label = document.createElement("span");
   label.className = "tile-label";
   const name = document.createElement("strong");
@@ -568,13 +600,16 @@ function widgetPickerCard(item, picker, selected) {
   const state = document.createElement("span");
   state.className = "preview-status";
 
-  card.disabled = selected;
-  state.textContent = selected ? "追加済み" : "追加";
+  state.textContent = selected ? "追加済み · 外す" : "追加";
   state.classList.toggle("enabled", selected);
   card.append(window.makeWidgetPreview(item), label, state);
   card.addEventListener("click", () => {
     try {
-      if(picker.stackKey)window.DDStackStore.append(localStorage,picker.stackKey,{kind:"widget",id,name:title});
+      if(picker.stackKey){
+        const member={kind:"widget",id,name:title};
+        if(selected)window.DDStackStore.remove(localStorage,picker.stackKey,member);
+        else window.DDStackStore.append(localStorage,picker.stackKey,member);
+      }
       else localStorage.setItem("dd.widget-catalog-selection.v1", JSON.stringify({token:picker.token, id}));
     } catch (error) {
       setNotice(String(error), true);
@@ -596,7 +631,9 @@ function renderWidgets() {
   heading.textContent = widgetLayout ? (profile ? profile.name + " のウィジェット" : "ドックが見つかりません") : "ウィジェットを選ぶ";
   if (widgetPicker) heading.textContent = widgetPicker.title;
   document.getElementById("widget-list-hint").textContent = widgetPicker
-    ? "見本からウィジェットを追加できます。"
+    ? widgetPicker.stackKey
+      ? "見本を押して追加できます。追加済みの項目を押すとスタックから外れます。"
+      : "見本からウィジェットを追加できます。"
     : "見本を押すと拡大できます。スイッチをオンにするとドックに表示します。";
   if (!widgetPicker && widgetLayout && !profile) return;
   const visible = new Set(profile?.visible);

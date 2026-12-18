@@ -10,23 +10,11 @@ async fn run<T:Send+'static>(job:impl FnOnce()->Result<T,String>+Send+'static)->
     let task=tauri::async_runtime::spawn_blocking(move||{let _permit=permit;let _apartment=Apartment::new();job()});
     tokio::time::timeout(Duration::from_secs(6),task).await.map_err(|_|"取得がタイムアウトしました".to_string())?.map_err(|e|e.to_string())?
 }
-#[derive(Clone,Serialize)]
-pub struct ProcessRow {name:String,pid:u32,cpu:f32,memory:u64}
-#[derive(Clone,Serialize)]
-pub struct ProcessSnapshot {cpu:Vec<ProcessRow>,ram:Vec<ProcessRow>}
 #[tauri::command]
-pub async fn get_top_processes()->Result<ProcessSnapshot,String>{run(||{
-    static SAMPLER:OnceLock<Mutex<(sysinfo::System,Instant,bool)>>=OnceLock::new();
-    let mut sampler=SAMPLER.get_or_init(||Mutex::new((sysinfo::System::new_all(),Instant::now()-Duration::from_secs(10),false))).lock().map_err(|e|e.to_string())?;
-    if sampler.1.elapsed()>=Duration::from_secs(2){
-        sampler.0.refresh_processes_specifics(sysinfo::ProcessesToUpdate::All,true,sysinfo::ProcessRefreshKind::new().with_cpu().with_memory());
-        sampler.1=Instant::now();
-        if !sampler.2 {std::thread::sleep(Duration::from_millis(250));sampler.0.refresh_processes_specifics(sysinfo::ProcessesToUpdate::All,true,sysinfo::ProcessRefreshKind::new().with_cpu().with_memory());sampler.2=true;}
-    }
-    let cores=sampler.0.cpus().len().max(1)as f32;
-    let mut cpu:Vec<_>=sampler.0.processes().iter().map(|(pid,p)|ProcessRow{name:p.name().to_string_lossy().into_owned(),pid:pid.as_u32(),cpu:(p.cpu_usage()/cores).clamp(0.0,100.0),memory:p.memory()}).collect();
-    let mut ram=cpu.clone();cpu.sort_by(|a,b|b.cpu.total_cmp(&a.cpu));ram.sort_by_key(|p|std::cmp::Reverse(p.memory));cpu.truncate(5);ram.truncate(5);Ok(ProcessSnapshot{cpu,ram})
-}).await}
+pub async fn get_top_processes() -> Result<crate::process_monitor::ProcessSnapshot, String> {
+    run(crate::process_monitor::sample).await
+}
+
 fn audio_device(microphone:bool)->windows::core::Result<windows::Win32::Media::Audio::IMMDevice>{
     use windows::Win32::{Media::Audio::{IMMDeviceEnumerator,MMDeviceEnumerator,eCapture,eRender,eConsole},System::Com::{CoCreateInstance,CLSCTX_ALL}};
     let enumerator:IMMDeviceEnumerator=unsafe{CoCreateInstance(&MMDeviceEnumerator,None,CLSCTX_ALL)}?;

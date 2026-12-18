@@ -236,6 +236,22 @@ input[type="range"] {
   accent-color: var(--accent);
   height: 4px;
 }
+.pixel-input {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+}
+.pixel-input input {
+  width: 64px;
+  padding: 5px;
+  border: 1px solid currentColor;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: end;
+}
 .seg {
   display: flex;
   gap: 4px;
@@ -257,10 +273,18 @@ input[type="range"] {
   background: var(--accent);
   color: #fff;
 }
+.row.secondary-display-row,
 .row.surface-row {
   align-items: stretch;
   flex-direction: column;
   padding-block: 10px;
+}
+.secondary-display-row .seg {
+  flex-wrap: wrap;
+}
+.secondary-display-row .seg button {
+  flex: 1 0 auto;
+  white-space: nowrap;
 }
 .seg.surface-picker {
   display: grid;

@@ -1,4 +1,23 @@
 "use strict";
+const useDockLayoutZoom=window.__DD_MACOS&&window.CSS?.supports('zoom','1.5');
+let webKitUnzoomedRects;
+function dockVisualRect(element){
+ const rect=element.getBoundingClientRect();
+ if(!useDockLayoutZoom)return rect;
+ const zoomed=element.closest('.dock-hover-layout,.visual-stack .stack-entry > section.widget');
+ const zoom=zoomed&&parseFloat(getComputedStyle(zoomed).zoom);
+ if(!zoom||zoom===1)return rect;
+ if(webKitUnzoomedRects===undefined){
+  const probe=document.createElement('div');
+  probe.style.cssText='position:absolute;visibility:hidden;pointer-events:none;width:10px;zoom:2';
+  document.body.append(probe);
+  webKitUnzoomedRects=probe.getBoundingClientRect().width<15;
+  probe.remove();
+ }
+ // Older WebKit reports the rectangle in the zoomed element's CSS pixels.
+ return webKitUnzoomedRects?new DOMRect(rect.x*zoom,rect.y*zoom,rect.width*zoom,rect.height*zoom):rect;
+}
+window.dockVisualRect=dockVisualRect;
 window.installMagnify=function(invoke,settings){
  const mainApps=document.getElementById('apps'),dock=document.getElementById('dock');
  let apps=mainApps,inside=false,headroomReady=false,frame=0,leaveTimer=0,centers=[],lastX=0,epoch=0,native=Promise.resolve();
@@ -9,6 +28,7 @@ window.installMagnify=function(invoke,settings){
  let scrollFrame=0,scrollPointer=null;
  let pointerX, pointerY;
  const menuButton=document.getElementById('dock-menu-button');
+ const layoutProperties=['--widget-width','--widget-height','--widget-margins','--widget-x','--widget-y'];
  const enabled=(centered=false)=>!suspended&&settings()[centered?'center_pin_magnify':'hover_magnify']!==false;
  const launcherPinned=()=>!!apps.closest?.('.dock-center')&&!document.body?.classList.contains('secondary-display');
  const launcherEnabled=()=>enabled(launcherPinned());
@@ -51,20 +71,36 @@ window.installMagnify=function(invoke,settings){
  function clearWidgets(){
   if(!widgetHover)return;
   const {element,neighbors}=widgetHover;
-  element.classList.remove('dock-hover-active');
+  element.classList.remove('dock-hover-active','dock-hover-layout');
   element.style.removeProperty('--widget-scale');
   element.style.removeProperty('--widget-origin');
+  for(const property of layoutProperties)element.style.removeProperty(property);
   for(const [neighbor] of neighbors){
    neighbor.classList.remove('dock-hover-shifted');
    neighbor.style.removeProperty('--widget-offset');
   }
   widgetHover=null;
  }
+ function drawWidgetAtRenderSize(element,scale,origin){
+  const base=element.getBoundingClientRect();
+  const style=getComputedStyle(element);
+  const margins=[style.marginTop,style.marginRight,style.marginBottom,style.marginLeft].map(value=>parseFloat(value)||0);
+  if(style.position!=='absolute'&&style.position!=='fixed')margins[1]-=base.width*(scale-1);
+  element.style.setProperty('--widget-width',base.width+'px');
+  element.style.setProperty('--widget-height',base.height+'px');
+  element.style.setProperty('--widget-margins',margins.map(value=>value/scale+'px').join(' '));
+  element.classList.add('dock-hover-layout');
+  const enlarged=dockVisualRect(element);
+  const anchorY=settings().edge==='top'?base.top-enlarged.top:base.bottom-enlarged.bottom;
+  element.style.setProperty('--widget-x',(base.left-origin*(scale-1)-enlarged.left)/scale+'px');
+  element.style.setProperty('--widget-y',anchorY/scale+'px');
+ }
  function drawWidget(){
   if(!widgetHover||!enabled(widgetHover.centered))return;
   const {element,scale,origin,neighbors}=widgetHover;
   element.style.setProperty('--widget-scale',scale);
   element.style.setProperty('--widget-origin',origin+'px');
+  if(useDockLayoutZoom&&!element.classList.contains('dock-hover-layout'))drawWidgetAtRenderSize(element,scale,origin);
   element.classList.add('dock-hover-active');
   for(const [neighbor,offset] of neighbors){
    neighbor.style.setProperty('--widget-offset',offset+'px');
@@ -195,8 +231,10 @@ window.installMagnify=function(invoke,settings){
   anchorOffset-=edgeShift;
   apps.classList?.toggle('launcher-edge-fit',clipped&&Math.abs(edgeShift)>.01);
   for(const {button,scale,offset} of icons){
-    button.style.setProperty('--app-scale',scale.toFixed(3));
-    button.style.setProperty('--app-offset',(offset-anchorOffset)+'px');
+    const zoom=scale.toFixed(3), shift=(offset-anchorOffset).toFixed(2)+'px';
+    const style=button.style;
+    if(style.getPropertyValue?.('--app-scale')!==zoom)style.setProperty('--app-scale',zoom);
+    if(style.getPropertyValue?.('--app-offset')!==shift)style.setProperty('--app-offset',shift);
   }
   apps.classList?.add('launcher-magnifying');
  }

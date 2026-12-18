@@ -1,4 +1,4 @@
-﻿use std::sync::{Mutex, OnceLock, atomic::{AtomicU64, Ordering}};
+use std::sync::{Mutex, OnceLock, atomic::{AtomicU64, Ordering}};
 use serde::Serialize;
 use tauri::{Emitter, Manager, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 use crate::WidgetMenuEntry;
@@ -22,6 +22,7 @@ pub(crate) fn begin_panel_load(label: &str) -> Result<(),String> {
 }
 pub(crate) fn forget_panel_load(label: &str) {
     if let Ok(mut loads)=panel_loads().lock(){loads.remove(label);}
+    if let Ok(mut loads)=mini_loads().lock(){loads.remove(label);}
 }
 
 fn display_panel(panel: &WebviewWindow, display: PanelDisplay) -> Result<(),String> {
@@ -42,6 +43,8 @@ fn display_panel(panel: &WebviewWindow, display: PanelDisplay) -> Result<(),Stri
             if let Err(error) = crate::dock_region::show_borderless(&window, display.focus) {
                 eprintln!("Failed to show {}: {error}", window.label());
             } else if window.label().starts_with("dock-") {
+                #[cfg(target_os = "macos")]
+                eprintln!("SpanDock macOS dock shown");
                 if let Err(error)=crate::reserve_visible_dock(&window) {
                     crate::window_trace(window.app_handle(),&format!("failed to reserve work area: {error}"));
                 }
@@ -79,6 +82,8 @@ pub(crate) fn local_panel_loaded(panel: WebviewWindow,payload: tauri::webview::P
             finish_panel_load(&panel);
         });
     } else {
+        #[cfg(windows)]
+        crate::reduce_webview_memory(&panel);
         let _=crate::dock_region::remove_native_frame(&panel);
         if panel.label() == "menu" { finish_panel_load(&panel); }
         else { finish_after_layout(panel); }
@@ -95,6 +100,67 @@ fn finish_after_layout(panel: WebviewWindow) {
 fn external_panel_loaded(panel: WebviewWindow,payload: tauri::webview::PageLoadPayload<'_>) {
     if matches!(payload.event(),tauri::webview::PageLoadEvent::Finished)&&is_web_address(payload.url()){
         finish_panel_load(&panel);
+    }
+}
+
+const MINI_LOADING: &str = " · 読み込み中…";
+const MINI_SLOW: &str = " · 読み込みに時間がかかっています";
+
+fn mini_loads() -> &'static Mutex<std::collections::HashMap<String, std::time::Instant>> {
+    static LOADS: OnceLock<Mutex<std::collections::HashMap<String, std::time::Instant>>> = OnceLock::new();
+    LOADS.get_or_init(Mutex::default)
+}
+
+fn mini_browser_trace(panel: &WebviewWindow, metric: &str, elapsed: std::time::Duration) {
+    if std::env::args().any(|arg| arg == "--mini-browser-diagnostics") {
+        let message = format!("mini-browser {} {metric} {} ms", panel.label(), elapsed.as_millis());
+        eprintln!("{message}");
+        crate::window_trace(panel.app_handle(), &message);
+    }
+}
+
+fn arm_mini_navigation(app: &tauri::AppHandle, label: &str, restart: bool) {
+    let started = std::time::Instant::now();
+    let Ok(mut loads) = mini_loads().lock() else { return; };
+    if !restart && loads.contains_key(label) { return; }
+    loads.insert(label.to_owned(), started);
+    drop(loads);
+
+    let label = label.to_owned();
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(std::time::Duration::from_secs(8)).await;
+        let Some(window) = app.get_webview_window(&label) else { return; };
+        let update = window.clone();
+        let _ = window.run_on_main_thread(move || {
+            let pending = mini_loads().lock().is_ok_and(|loads| loads.get(&label) == Some(&started));
+            if !pending { return; }
+            if let Ok(title) = update.title() {
+                if let Some(base) = title.strip_suffix(MINI_LOADING) {
+                    let _ = update.set_title(&format!("{base}{MINI_SLOW}"));
+                }
+            }
+        });
+    });
+}
+
+fn mini_browser_page_loaded(panel: WebviewWindow, payload: tauri::webview::PageLoadPayload<'_>) {
+    if !is_web_address(payload.url()) { return; }
+    if matches!(payload.event(), tauri::webview::PageLoadEvent::Started) {
+        arm_mini_navigation(panel.app_handle(), panel.label(), false);
+        if let Ok(title) = panel.title() {
+            if !title.ends_with(MINI_LOADING) && !title.ends_with(MINI_SLOW) {
+                let _ = panel.set_title(&format!("{title}{MINI_LOADING}"));
+            }
+        }
+    } else {
+        let started = mini_loads().lock().ok().and_then(|mut loads| loads.remove(panel.label()));
+        if let Some(started) = started { mini_browser_trace(&panel, "navigation", started.elapsed()); }
+        if let Ok(title) = panel.title() {
+            if let Some(base) = title.strip_suffix(MINI_LOADING).or_else(|| title.strip_suffix(MINI_SLOW)) {
+                let _ = panel.set_title(base);
+            }
+        }
     }
 }
 
@@ -118,7 +184,7 @@ pub(crate) const CONTENT_READY_SCRIPT: &str = r#"
 #[tauri::command]
 pub fn content_panel_ready(window:WebviewWindow)->Result<(),String>{
     let label = window.label();
-    if !matches!(label,"weather"|"calendar"|"clock-popup"|"volume-popup"|"calculator"|"github-panel"|"system"|"ai-usage"|"notifications"|"notifications-toast"|"widget-menu"|"launcher-search"|"cloud-drive")
+    if !matches!(label,"weather"|"calendar"|"clock-popup"|"volume-popup"|"calculator"|"github-panel"|"system"|"ai-usage"|"notifications"|"notifications-toast"|"widget-menu"|"launcher-search"|"start-menu"|"cloud-drive")
         && !label.starts_with("sns-") && !label.starts_with("music-player-") && !label.starts_with("dock-") {
         return Err("対応するパネルから実行してください".into());
     }
@@ -262,12 +328,16 @@ fn x_mini_route(view: &str) -> Option<(reqwest::Url, String)> {
 /// Its web login session is separate from the browser and the API token.
 #[tauri::command]
 pub async fn open_x_mini(window: WebviewWindow, view: String, x: f64, y: f64) -> Result<(), String> {
+    let opened = std::time::Instant::now();
     if !window.label().starts_with("dock-") { return Err("ドックから開いてください".into()); }
     let (url, title) = x_mini_route(&view).ok_or("未対応のX画面です")?;
     let app=window.app_handle();
     let panel=if let Some(panel)=app.get_webview_window("x-mini") {
-        panel.navigate(url).map_err(|e|e.to_string())?;
-        panel.set_title(&title).map_err(|e|e.to_string())?;
+        if panel.url().ok().as_ref() != Some(&url) {
+            panel.set_title(&format!("{title}{MINI_LOADING}")).map_err(|error| error.to_string())?;
+            arm_mini_navigation(panel.app_handle(), panel.label(), true);
+            panel.navigate(url).map_err(|error| error.to_string())?;
+        }
         panel
     }else{
         use tauri::menu::{Menu, MenuItem};
@@ -277,9 +347,9 @@ pub async fn open_x_mini(window: WebviewWindow, view: String, x: f64, y: f64) ->
                 .map_err(|error| error.to_string())?;
             menu.append(&item).map_err(|error| error.to_string())?;
         }
-        begin_panel_load("x-mini")?;
+        arm_mini_navigation(app, "x-mini", true);
         WebviewWindowBuilder::new(app,"x-mini",WebviewUrl::External(url))
-            .title(title).inner_size(620.0,780.0).min_inner_size(260.0,220.0)
+            .title(format!("{title}{MINI_LOADING}")).inner_size(620.0,780.0).min_inner_size(260.0,220.0)
             .background_color(tauri::window::Color(24,24,29,255))
             .decorations(true).resizable(true).always_on_top(true).skip_taskbar(true).visible(false).zoom_hotkeys_enabled(true)
             .menu(menu)
@@ -288,15 +358,21 @@ pub async fn open_x_mini(window: WebviewWindow, view: String, x: f64, y: f64) ->
                 let Some((url, title)) = x_mini_route(view) else { return };
                 let Some(panel) = owner.app_handle().get_webview_window("x-mini") else { return };
                 tauri::async_runtime::spawn(async move {
-                    if panel.navigate(url).is_ok() { let _ = panel.set_title(&title); }
+                    if panel.url().ok().as_ref() != Some(&url) {
+                        let _ = panel.set_title(&format!("{title}{MINI_LOADING}"));
+                        arm_mini_navigation(panel.app_handle(), panel.label(), true);
+                        let _ = panel.navigate(url);
+                    }
                 });
             })
             .on_navigation(|url| url.scheme()=="https" && url.host_str().is_some_and(|host|
                 host=="x.com"||host.ends_with(".x.com")||host=="twitter.com"||host.ends_with(".twitter.com")))
-            .on_page_load(external_panel_loaded)
+            .on_page_load(mini_browser_page_loaded)
             .disable_drag_drop_handler().build().map_err(|e|e.to_string())?
     };
-    show_mini_browser(&window,&panel,x,y,620.0,780.0)
+    show_mini_browser(&window,&panel,x,y,620.0,780.0)?;
+    mini_browser_trace(&panel, "first-visible", opened.elapsed());
+    Ok(())
 }
 
 fn is_web_address(url: &reqwest::Url) -> bool {
@@ -315,8 +391,69 @@ pub(crate) fn web_music_provider(url: &reqwest::Url) -> Option<&'static str> {
     }
 }
 
+#[cfg(target_os = "macos")]
+fn spotify_desktop_user_agent() -> Option<&'static str> {
+    static USER_AGENT: OnceLock<Option<String>> = OnceLock::new();
+    USER_AGENT.get_or_init(|| {
+        let output = std::process::Command::new("/usr/bin/plutil")
+            .args(["-extract", "CFBundleShortVersionString", "raw",
+                "/Applications/Safari.app/Contents/Info.plist"])
+            .output().ok()?;
+        if !output.status.success() { return None; }
+        let version = std::str::from_utf8(&output.stdout).ok()?.trim();
+        if version.is_empty() || !version.split('.').all(|part|
+            !part.is_empty() && part.bytes().all(|byte| byte.is_ascii_digit())) {
+            return None;
+        }
+        Some(format!("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/{version} Safari/605.1.15"))
+    }).as_deref()
+}
+
+#[cfg(any(target_os = "macos", target_os = "windows"))]
+fn open_chromium_media(
+    app: &tauri::AppHandle,
+    service: &str,
+    url: &reqwest::Url,
+    preload: bool,
+) -> Result<bool, String> {
+    let resources = app.path().resource_dir().map_err(|error| error.to_string())?;
+    #[cfg(target_os = "macos")]
+    let (bundle, executable) = (
+        resources.join("../Helpers/SpanDock-Widevine"),
+        format!("{}/Electron.app/Contents/MacOS/Electron", std::env::consts::ARCH),
+    );
+    #[cfg(target_os = "windows")]
+    let (bundle, executable) = (resources.join("SpanDock-Widevine"), "x86_64/electron.exe");
+    let runtime = bundle.join(executable);
+    let entry = bundle.join("player");
+    if !runtime.is_file() || !entry.join("main.cjs").is_file() {
+        return Ok(false);
+    }
+    if preload {
+        return Ok(true);
+    }
+    let config = app.path().app_data_dir().map_err(|error| error.to_string())?;
+    let gpu = app.state::<Mutex<crate::Settings>>().lock().map(|s|s.video_gpu.clone()).unwrap_or_default();
+    let mut child = std::process::Command::new(runtime)
+        .env("SPANDOCK_VIDEO_GPU", gpu)
+        .arg(entry)
+        .arg(service)
+        .arg(config.join("Chromium"))
+        .arg(config.join("video-window-sizes.json"))
+        // Chromium's Windows launch check requires the URL to be the final argument.
+        .arg(url.as_str())
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .map_err(|error| format!("Chromium ミニブラウザーを起動できませんでした。{error}"))?;
+    std::thread::spawn(move || { let _ = child.wait(); });
+    Ok(true)
+}
+
 #[tauri::command]
 pub async fn open_mini_browser(window: WebviewWindow, address: String, x: f64, y: f64, nas: Option<bool>, preload: Option<bool>, compact_video: Option<bool>) -> Result<(),String> {
+    let opened = std::time::Instant::now();
     let url=reqwest::Url::parse(address.trim()).map_err(|_|"有効なURLを入力してください")?;
     if !is_web_address(&url) {return Err("HTTPまたはHTTPSのURLを入力してください".into());}
     let app=window.app_handle();
@@ -324,13 +461,28 @@ pub async fn open_mini_browser(window: WebviewWindow, address: String, x: f64, y
     let video = (!nas).then(|| crate::video_titles::provider(&url)).flatten();
     let provider = if nas { None } else { web_music_provider(&url) };
     let preload = preload.unwrap_or(false);
-    if preload && (provider.is_none() || url.path() != "/" || url.query().is_some() || url.fragment().is_some() || url.port().is_some()) {
+    let video_home = matches!(url.as_str(), "https://www.netflix.com/jp/" | "https://www.primevideo.com/" |
+        "https://www.disneyplus.com/ja-jp" | "https://www.hulu.jp/" | "https://www.unext.jp/" | "https://www.youtube.com/");
+    if preload && (nas || !video_home && (provider.is_none() || url.path() != "/" || url.query().is_some() || url.fragment().is_some() || url.port().is_some() || !url.username().is_empty() || url.password().is_some())) {
         return Err("Unsupported preload address".into());
     }
     if !window.label().starts_with("dock-")
         &&!(provider.is_some() && window.label()=="music-player-all")
         &&!provider.is_some_and(|name|window.label()==format!("music-player-{name}")){
         return Err("ドックまたは対応するミニプレーヤーから開いてください".into());
+    }
+    let netflix_on_macos = cfg!(target_os = "macos") && video == Some("netflix");
+    let spotify_on_macos = cfg!(target_os = "macos") && provider == Some("spotify");
+    let site_managed_media = netflix_on_macos || spotify_on_macos;
+    if site_managed_media && preload {
+        return Ok(());
+    }
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
+    if let Some(service) = video.or_else(|| provider.filter(|name| cfg!(target_os="macos") || *name == "spotify"))
+    {
+        if !compact_video.unwrap_or(false) && open_chromium_media(app, service, &url, preload)? {
+            return Ok(());
+        }
     }
     let compact_video = compact_video.unwrap_or(false) && provider.is_some();
     let finder = nas && url.scheme() == "https" && url.host_str() == Some("find.ugnas.com");
@@ -357,8 +509,15 @@ pub async fn open_mini_browser(window: WebviewWindow, address: String, x: f64, y
         else if nas { format!("UGOS 管理画面 · {host}") }
         else { format!("SpanDock · {host}") };
     // A click can arrive while the hidden music webview is being created.
-    static MUSIC_OPEN: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
-    let _opening = if provider.is_some() { Some(MUSIC_OPEN.lock().await) } else { None };
+    type ServiceLocks = std::collections::HashMap<&'static str, std::sync::Arc<tokio::sync::Mutex<()>>>;
+    static MEDIA_OPEN: std::sync::OnceLock<std::sync::Mutex<ServiceLocks>> = std::sync::OnceLock::new();
+    if preload && app.get_webview_window(&label).is_some() { return Ok(()); }
+    let service = provider.or(video).or_else(|| (label == "youtube-mini").then_some("youtube"));
+    let _opening = if let Some(service) = service {
+        let lock = MEDIA_OPEN.get_or_init(Default::default).lock().map_err(|e|e.to_string())?
+            .entry(service).or_default().clone();
+        Some(lock.lock_owned().await)
+    } else { None };
     let panel=if let Some(panel)=app.get_webview_window(&label) {
         if preload { return Ok(()); }
         if compact_video {
@@ -374,13 +533,17 @@ pub async fn open_mini_browser(window: WebviewWindow, address: String, x: f64, y
             panel.eval("window.dispatchEvent(new Event('spandock-video-restore'))").map_err(|e|e.to_string())?;
         }
         let current = panel.url().ok();
-        let reuse_nas = nas && current.as_ref().is_some_and(|current|
-            current.as_str() == url.as_str() ||
-            !finder && current.origin() == url.origin() && url.path() == "/" && url.query().is_none() && url.fragment().is_none());
+        let same_page = current.as_ref() == Some(&url);
+        let reuse_nas = nas && !finder && current.as_ref().is_some_and(|current|
+            current.origin() == url.origin() && url.path() == "/" && url.query().is_none() && url.fragment().is_none());
         let request_lyrics = provider == Some("spotify") && url.path() == "/lyrics";
-        let retain_music = (!request_lyrics || current.as_ref().is_some_and(|page| page.path()=="/lyrics")) && provider.is_some() && current.as_ref().is_some_and(|current|
+        let spotify_home = url.path() == "/" && url.query().is_none() && url.fragment().is_none();
+        let retain_music = (!spotify_on_macos || spotify_home || request_lyrics)
+            && (!request_lyrics || current.as_ref().is_some_and(|page| page.path()=="/lyrics"))
+            && provider.is_some() && current.as_ref().is_some_and(|current|
             web_music_provider(current)==provider || current.as_str()=="about:blank");
-        let retain_video = video.is_some() && current.as_ref().and_then(crate::video_titles::provider)==video;
+        let retain_video = video.is_some() && (!netflix_on_macos || video_home)
+            && current.as_ref().and_then(crate::video_titles::provider)==video;
         if request_lyrics && current.as_ref().and_then(web_music_provider)==Some("spotify") {
             panel.eval(r#"if (location.pathname !== '/lyrics') {
                 const button = document.querySelector('button[data-testid="lyrics-button"],button[aria-label="Lyrics"],button[aria-label="歌詞"]');
@@ -388,21 +551,40 @@ pub async fn open_mini_browser(window: WebviewWindow, address: String, x: f64, y
                     if (button.getAttribute('aria-pressed') !== 'true') button.click();
                 } else { location.assign('/lyrics'); }
             }"#).map_err(|e|e.to_string())?;
-        } else if !reuse_nas && !retain_music && !retain_video {
-            panel.navigate(url).map_err(|e|e.to_string())?;
+        } else if !same_page && !reuse_nas && !retain_music && !retain_video {
+            panel.set_title(&format!("{title}{MINI_LOADING}")).map_err(|error| error.to_string())?;
+            arm_mini_navigation(panel.app_handle(), panel.label(), true);
+            panel.navigate(url).map_err(|error| error.to_string())?;
         }
-        panel.set_title(&title).map_err(|e|e.to_string())?;
         panel
     } else {
         if compact_video{return Err("動画の再生画面が閉じられました".into());}
-        begin_panel_load(&label)?;
+        arm_mini_navigation(app, &label, true);
         let builder=WebviewWindowBuilder::new(app,&label,WebviewUrl::External(url))
-            .title(title).inner_size(width,height).min_inner_size(260.0,220.0)
+            .title(format!("{title}{MINI_LOADING}")).inner_size(width,height).min_inner_size(260.0,220.0)
             .background_color(tauri::window::Color(24,24,29,255))
             .decorations(true).resizable(true).always_on_top(true).skip_taskbar(true).visible(false).zoom_hotkeys_enabled(true)
             .on_navigation(is_web_address).disable_drag_drop_handler();
-        let builder=builder.on_page_load(external_panel_loaded);
-        let builder = if provider.is_some() || video.is_some() || label == "youtube-mini" {
+        #[cfg(target_os = "macos")]
+        let builder = if spotify_on_macos {
+            // Spotify serves its app promotion to the generic WKWebView user agent.
+            match spotify_desktop_user_agent() {
+                Some(user_agent) => builder.user_agent(user_agent),
+                None => builder,
+            }
+        } else { builder };
+        #[cfg(target_os = "macos")]
+        let builder = if netflix_on_macos {
+            // S7706 calls for a fresh site state. A dedicated persistent store
+            // gives Netflix one without deleting cookies or other sites' data.
+            builder.data_store_identifier([
+                0x4c, 0x38, 0x76, 0xe1, 0xd0, 0x98, 0x4a, 0x83,
+                0xb3, 0xb8, 0xb6, 0x33, 0xf0, 0x2a, 0xc8, 0x18,
+            ])
+        } else { builder };
+        let builder=builder.on_page_load(mini_browser_page_loaded);
+        // Let sites manage protected media buffering inside WKWebView on macOS.
+        let builder = if !site_managed_media && (provider.is_some() || video.is_some() || label == "youtube-mini") {
             builder.initialization_script(include_str!("../../src/media-buffer.js"))
         } else { builder };
         let builder=if video.is_some() {
@@ -416,7 +598,9 @@ pub async fn open_mini_browser(window: WebviewWindow, address: String, x: f64, y
         builder.build().map_err(|e|e.to_string())?
     };
     if preload { return Ok(()); }
-    show_mini_browser(&window,&panel,x,y,width,height)
+    show_mini_browser(&window,&panel,x,y,width,height)?;
+    mini_browser_trace(&panel, "first-visible", opened.elapsed());
+    Ok(())
 }
 
 fn show_mini_browser(window: &WebviewWindow, panel: &WebviewWindow, x: f64, y: f64, width: f64, height: f64) -> Result<(),String> {
@@ -425,19 +609,23 @@ fn show_mini_browser(window: &WebviewWindow, panel: &WebviewWindow, x: f64, y: f
     }
     let dock=window.outer_position().map_err(|e|e.to_string())?;
     let dock_size=window.outer_size().map_err(|e|e.to_string())?;
-    let cfg=window.app_handle().state::<std::sync::Mutex<crate::Settings>>().lock().map_err(|e|e.to_string())?.clone();
     let scale=window.scale_factor().map_err(|e|e.to_string())?;
     if let Some(monitor)=window.current_monitor().map_err(|e|e.to_string())? {
+        let (at_top, idle_height) = {
+            let settings = window.app_handle().state::<std::sync::Mutex<crate::Settings>>();
+            let cfg = settings.lock().map_err(|e|e.to_string())?;
+            (cfg.edge == "top", crate::dock_region::idle_height(&cfg))
+        };
         let area=monitor.work_area();
         let gap=(8.0*scale).round() as i32;
-        let strip=(f64::from(crate::dock_region::idle_height(&cfg))*scale).round() as i32;
+        let strip=(f64::from(idle_height)*scale).round() as i32;
         let left=area.position.x+gap;
         let right=(area.position.x+area.size.width as i32-gap).max(left+1);
         let area_top=area.position.y+gap;
         let area_bottom=(area.position.y+area.size.height as i32-gap).max(area_top+1);
         let (mut top,mut bottom)=if !window.label().starts_with("dock-"){
             (area_top,area_bottom)
-        }else if cfg.edge=="top"{
+        }else if at_top{
             (area_top.max(dock.y+strip+gap),area_bottom)
         }else{
             (area_top,area_bottom.min(dock.y+dock_size.height as i32-strip-gap))
@@ -450,8 +638,11 @@ fn show_mini_browser(window: &WebviewWindow, panel: &WebviewWindow, x: f64, y: f
         let w=((width*scale).round() as i32).clamp(1,right-left);
         let h=((height*scale).round() as i32).clamp(1,bottom-top);
         let center=dock.x+(x*scale).round() as i32;
-        let panel_y=if cfg.edge=="top"{top}else{bottom-h};
-        panel.set_size(PhysicalSize::new((w-frame_x).max(1) as u32,(h-frame_y).max(1) as u32)).map_err(|e|e.to_string())?;
+        let panel_y=if at_top{top}else{bottom-h};
+        let target_size = PhysicalSize::new((w-frame_x).max(1) as u32,(h-frame_y).max(1) as u32);
+        if inner != target_size {
+            panel.set_size(target_size).map_err(|e|e.to_string())?;
+        }
         panel.set_position(PhysicalPosition::new((center-w/2).clamp(left,right-w),panel_y)).map_err(|e|e.to_string())?;
         let zoom=(f64::from(w-frame_x)/(scale*width)).min(f64::from(h-frame_y)/(scale*height)).clamp(0.7,1.0);
         let _=panel.set_zoom(zoom);
@@ -469,9 +660,14 @@ pub async fn open_music_player(window:WebviewWindow,provider:Option<String>,x:f6
     if !matches!(provider,"all"|"spotify"|"youtube-music"|"apple-music"|"amazon-music"){
         return Err("無効な音楽サービスです".into());
     }
+    #[cfg(target_os="macos")]
+    {
+        let url=reqwest::Url::parse(&format!("https://open.spotify.com/#sd-player-{provider}")).map_err(|e|e.to_string())?;
+        if open_chromium_media(window.app_handle(),"spotify",&url,false)? {return Ok(())}
+    }
     let label=format!("music-player-{provider}");
     let app=window.app_handle();
-    let (width,height)=(430.0,if provider=="spotify" {294.0} else {205.0});
+    let (width,height)=(430.0,if provider=="spotify" {225.0} else {205.0});
     let panel=if let Some(panel)=app.get_webview_window(&label){panel}else{
         begin_panel_load(&label)?;
         WebviewWindowBuilder::new(app,&label,WebviewUrl::App("music-player.html".into()))
@@ -513,7 +709,7 @@ pub async fn toggle_tray_popup(window: WebviewWindow, x: f64, y: f64, include_vi
     show_popup(window, Vec::new(), Some((x, y)), true, include_visible.unwrap_or(false))
 }
 
-pub(crate) fn warm_widget_menu(app: &tauri::AppHandle) -> Result<WebviewWindow, String> {
+fn widget_menu_window(app: &tauri::AppHandle) -> Result<WebviewWindow, String> {
     static CREATION: Mutex<()> = Mutex::new(());
     let _guard = CREATION.lock().map_err(|error| error.to_string())?;
     if let Some(window) = app.get_webview_window("widget-menu") { return Ok(window); }
@@ -552,7 +748,7 @@ fn show_popup(owner: WebviewWindow, items: Vec<WidgetMenuEntry>, anchor: Option<
     let model = Popup { owner: owner.label().into(), generation, items, tray, include_visible, quick, columns };
     let payload = serde_json::to_value(&model).map_err(|error| error.to_string())?;
     *state().lock().map_err(|e|e.to_string())? = model;
-    let popup=warm_widget_menu(owner.app_handle())?;
+    let popup=widget_menu_window(owner.app_handle())?;
     place(&owner,&popup,anchor,width,height)?;
     reveal_local_panel(&popup,Some(("widget-menu-updated",payload)),true)
 }
@@ -610,6 +806,16 @@ pub struct LauncherSearchApp {
 }
 
 #[tauri::command]
+#[cfg(windows)]
+pub async fn open_secondary_start(window: WebviewWindow, x: f64, y: f64, apps: Vec<LauncherSearchApp>) -> Result<(), String> {
+    if !window.label().starts_with("dock-") {
+        return Err("ドックからスタートを開いてください".into());
+    }
+    show_data_panel_with_payload(&window, (x, y), "start-menu", "SpanDock スタート",
+        (440.0, 460.0), ("start-menu-opened", serde_json::json!(apps)), true)
+}
+
+#[tauri::command]
 pub async fn open_launcher_search(window: WebviewWindow, x: f64, y: f64, apps: Vec<LauncherSearchApp>, query: Option<String>, preview: Option<bool>) -> Result<(), String> {
     if !window.label().starts_with("dock-") {
         return Err("ドックから検索を開いてください".into());
@@ -625,7 +831,7 @@ pub async fn open_launcher_search(window: WebviewWindow, x: f64, y: f64, apps: V
         }
         return Ok(());
     }
-    let payload = serde_json::json!({"apps":apps,"query":query,"preview":preview,"file_search":cfg!(windows)});
+    let payload = serde_json::json!({"apps":apps,"query":query,"preview":preview,"file_search":cfg!(any(windows,target_os="macos"))});
     show_data_panel_with_payload(&window, (x, y), "launcher-search", "SpanDock 検索",
         (460.0, 366.0), ("launcher-search-opened", payload), !preview)
 }
@@ -650,7 +856,7 @@ fn show_data_panel_with_payload(window: &WebviewWindow, anchor: (f64, f64), labe
             .background_color(tauri::window::Color(0,0,0,0))
             .always_on_top(true).skip_taskbar(true).resizable(false).shadow(false).visible(false).focused(false)
             .initialization_script(CONTENT_READY_SCRIPT)
-            .initialization_script(format!("window.__DD_LINUX = {};", cfg!(target_os = "linux")))
+            .initialization_script(format!("window.__DD_LINUX = {}; window.__DD_MACOS = {};", cfg!(target_os = "linux"), cfg!(target_os = "macos")))
             .disable_drag_drop_handler().build().map_err(|error|error.to_string())?
     };
     place_panel(window,&popup,Some(anchor),size.0,size.1,label=="clock-popup")?;
@@ -696,6 +902,16 @@ pub(crate) fn place(owner: &WebviewWindow, popup: &WebviewWindow, anchor: Option
 
 fn place_panel(owner: &WebviewWindow, popup: &WebviewWindow, anchor: Option<(f64, f64)>, width: f64, height: f64, centered: bool) -> Result<(), String> {
     let app = owner.app_handle();
+    #[cfg(target_os = "macos")]
+    let cursor = if let Some((x, y)) = anchor {
+        let scale = owner.scale_factor().map_err(|error| error.to_string())?;
+        let position = owner.outer_position().map_err(|error| error.to_string())?
+            .to_logical::<f64>(scale);
+        tauri::LogicalPosition::new(position.x + x, position.y + y)
+    } else {
+        crate::dock_region::desktop_cursor(app).map_err(|error| error.to_string())?
+    };
+    #[cfg(not(target_os = "macos"))]
     let cursor = if let Some((x, y)) = anchor {
         let position = owner.outer_position().map_err(|error| error.to_string())?;
         let scale = owner.scale_factor().map_err(|error| error.to_string())?;
@@ -707,6 +923,8 @@ fn place_panel(owner: &WebviewWindow, popup: &WebviewWindow, anchor: Option<(f64
         .or(app.primary_monitor().map_err(|e|e.to_string())?);
     if let Some(monitor)=monitor {
         let scale=monitor.scale_factor();
+        #[cfg(target_os = "macos")]
+        let cursor=cursor.to_physical::<f64>(scale);
         let area=monitor.work_area();
         let padding=(8.0*scale).round()as i32;
         let gap=padding*2;
@@ -724,8 +942,14 @@ fn place_panel(owner: &WebviewWindow, popup: &WebviewWindow, anchor: Option<(f64
         } else {
             PhysicalPosition::new(x,y)
         };
-        popup.set_position(position).map_err(|e|e.to_string())?;
-        popup.set_size(PhysicalSize::new(w as u32,h as u32)).map_err(|e|e.to_string())?;
+        #[cfg(target_os = "macos")]
+        crate::set_screen_geometry(popup, position, PhysicalSize::new(w as u32,h as u32), scale)
+            .map_err(|error| error.to_string())?;
+        #[cfg(not(target_os = "macos"))]
+        {
+            popup.set_position(position).map_err(|error| error.to_string())?;
+            popup.set_size(PhysicalSize::new(w as u32,h as u32)).map_err(|error| error.to_string())?;
+        }
     }
     Ok(())
 }
